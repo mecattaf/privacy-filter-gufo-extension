@@ -155,10 +155,11 @@ in order into texts of at least 4,096 tokens. It feeds only the router
 statistics (no frozen row reaches a full window); it has no gate and no
 reference run.
 
-The opf reference runs at about 25 to 36 tokens/s on this CPU (measured,
-16 threads; its CPU MoE path gathers each token's expert weights), so the
-full reference takes about 1.5 hours of locked time; the extension side
-takes minutes.
+The opf reference ran at 17 to 27 tokens/s on the natural-text sets on
+this CPU (measured, 16 threads, shared host; its CPU MoE path gathers each
+token's expert weights). The full reference took 7,339 s of compute in 15
+locked runs of at most 15 minutes each. The extension side takes about two
+minutes, and `compare` a few seconds.
 
 ## Re-running for another backend or number format
 

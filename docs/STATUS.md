@@ -16,7 +16,7 @@ Python 3.13.16, torch 2.14.1, transformers 5.17.0, tiktoken 0.12.0,
 opf @ `f7f00ca7` (each imported file SHA-256-checked). Weights: Library copy
 of `openai/privacy-filter@7ffa9a04` (`models.lock.json` hashes).
 
-## Plan items priv-p0 to priv-p10
+## Plan items priv-p0 to priv-p10 (privacy-cpu package)
 
 | Item | State | Evidence |
 | --- | --- | --- |
@@ -57,7 +57,7 @@ still slow for reasons not established here (CPU contention at nice 10 is
 the likely one; not checked). First-request latency on a quiet host is
 open.
 
-## CPU throughput (measured, `privacy_filter_probe --bench`, warm cache, nice 10, shared host)
+## CPU throughput, first measurement (measured, `privacy_filter_probe --bench`, warm cache, nice 10, shared host)
 
 | Threads | Tokens per call | Seconds (5 runs) | Tokens/s |
 | --- | --- | --- | --- |
@@ -68,7 +68,56 @@ open.
 
 FP32 throughout with no fused multiply-add (`-ffp-contract=off`); this is the
 oracle, not a tuned kernel. About 108 MFLOP per token, so 8 threads reach
-about 140 GFLOP/s.
+about 140 GFLOP/s. The second measurement (below, priv-p11) was taken at a
+lower host load and is about twice as fast; neither is a quiet-host number.
+
+## Frozen evaluation, priv-p11 (privacy-eval package)
+
+Protocol: [EVALUATION.md](EVALUATION.md). Numbers and discussion:
+[QUALITY.md](QUALITY.md). Retained summaries: `docs/evidence/frozen-eval/`.
+Per-row outputs and the dataset rows stayed on compute-host under
+`/var/tmp/extension-tests/data/privacy-filter` (not redistributable).
+
+| Item | State | Evidence |
+| --- | --- | --- |
+| Frozen sets | done | written: `tests/quality/manifest.json` (per-row SHA-256, set hashes, token counts, licences), `tests/quality/adversarial.jsonl` (40 strings), `tools/eval/fetch_datasets.py`; measured: both checkers (`fetch_datasets.py`, `frozen_eval.py expand`) reproduce every frozen hash. PII-Masking-300k licence read: academic / non-commercial only, no redistribution; rows kept outside the repository |
+| Harness | done | cpu-tested: `tools/eval/frozen_eval.py` (expand, reference, extension, compare), `privacy_filter_eval` (compiled in tree, backend / number-format switch, router statistics), `tools/eval/service_check.sh` |
+| opf FP32 reference | done | reference-captured: opf @ `f7f00ca7` FP32 on the four model sets (a to d: 545 rows, 300,425 tokens) in 15 ref.lock-held runs, 16 threads, 7,339 s of compute (receipts in `evidence/frozen-eval/reference/`); identical windows memoized (31 hits on the 134,400-token input, first hit recomputed: max abs difference 0.0) |
+| Gate 1 tokenizer | pass | cpu-tested: 500 strings / 15,410 tokens, 0 id mismatches against tiktoken o200k_base, 0 byte-offset round-trip failures |
+| Gate 2 log-probabilities (a + d) | pass | cpu-tested: max abs log-softmax difference 7.5e-5 over 153,771 tokens (gate 1e-3), 0 argmax differences, 0 token-id differences; includes the 134,400-token input (33 windows) and a name straddling the window boundary |
+| Gate 3 spans (b + c) | pass | cpu-tested: 4,462 of 4,462 spans exact (gate 99.9%), 0 extension-only spans, Viterbi labels identical in 500/500 rows, argmax identical at all 146,654 tokens, complete output identical in 500/500 rows. Log-probabilities (not gated on b + c) differ by more than 1e-3 in 10 rows, only in labels whose log-probability is below -21; QUALITY.md section 1 traces them to router near-ties |
+| Gate 3 spans and redacted text (a) | pass | cpu-tested: 16/16 spans exact, redacted text byte-identical in 5/5, full results identical in 5/5 |
+| Gate 4 span F1 (b, sanity) | reported | cpu-tested: 0.920 typed / 0.924 untyped with the gold spans as given, 0.925 / 0.930 with adjacent same-label gold spans merged, next to the card's 0.926 (a different set: all languages, unpublished label corrections); identical for opf FP32 (QUALITY.md section 2) |
+| Gate 6 service | pass | measured: 24/24 concurrent responses equal to sequential ones; a 131,072-character (56,263-token, 14-window) request answered with HTTP 200 in 22.1 s, peak RSS 3.28 GiB (gate 4 GiB) |
+| CPU tokens/s | done | measured (host shared with other sessions' jobs, load average 10 to 15): 8 threads 2,520 to 2,640 tokens/s at 512 and 4,096 tokens, 2,280 to 2,610 at 32,768; 16 threads 3,060 to 3,710 (QUALITY.md section 4) |
+| Router rows per expert | done | measured: per layer and window size over 259,755 tokens of natural text; full 4,096-token windows activate 127 to 128 experts per layer, busiest expert 376 to 637 rows on average (QUALITY.md section 5, `router-summary.json`) |
+| Router flips (rows over 1e-3) | done | cpu-tested: in all 10 rows the CPU backend's top-4 first differs from opf's at a token whose opf 4th-versus-5th gate-logit margin is at most 6e-7 (once exactly 0); `router-flips.json`, QUALITY.md section 1 |
+| No third-party dataset text in git | done | measured: 32-character probes from 3 positions of every PII-Masking-300k and SPY row (1,500 probes) against `git log --all -p` and the uncommitted files: 0 hits |
+| ctest | pass | cpu-tested: 3/3 (`unit`, `tokenizer`, `forward`) with the model at this package's code |
+| SDK route | done | compiled: `gufo extension install` with the deployed 0.41.0 SDK into an empty store, `Installed privacy_filter 0.1.0` |
+
+Changes to the module in this package (numerics unchanged; the forward
+test and the frozen evaluation ran with them):
+
+- The CPU backend also prefaults the 256 MB token embedding table at load.
+  With only the experts prefaulted, each new token id faulted its embedding
+  row in from the NFS-backed weights (QUALITY.md section 3).
+- `ForwardTaps::router_only` (router choices without activation copies) and
+  `Redactor::Result` (the response from a finished prediction) for the
+  evaluation runner.
+
+Tool-only change after the evaluation runs (`f98b5ab`, compiled in tree):
+`privacy_filter_eval --router-choices` dumps every token's chosen experts
+for the router flip diagnostic. The module's sources are unchanged since
+`dd8f485`, the commit the evaluation binary was built from.
+
+Incident: the Nix store path the earlier build used as its vendored Cargo
+source (`/nix/store/76p3v5pf...-cargo-vendor-dir`, hy-memory's, not
+GC-rooted) was garbage-collected on compute-host during this package.
+The locked crates were fetched instead with
+`cargo fetch --locked` (the documented route in `THIRD_PARTY_NOTICES.md`;
+88 crates, checksums from `Cargo.lock`) into a Cargo home outside the
+checkout, and both builds were repeated with it.
 
 ## Observations
 
@@ -83,10 +132,13 @@ about 140 GFLOP/s.
 
 ## Not done here
 
-- priv-p11 frozen evaluation (PII-Masking-300k, SPY, adversarial) and
-  priv-p12 onward: not started.
 - NPU backend: interface only (`backend.hpp`); `--privacy-filter-backend npu`
-  is refused with an explanatory error.
+  is refused with an explanatory error. Not written yet; the evaluation
+  harness takes `--backend` / `--number-format` for it.
+- CredData and non-English evaluation sets; the card's numbers are not
+  re-measured.
+- Throughput on a quiet host, a tuned CPU kernel, and cold-cache
+  first-request latency after the embedding prefault.
+- Registry: `registry/privacy_filter.json` is a draft (not submitted); the
+  repository is private and the release commit is not chosen (priv-p15).
 - `flake.nix` is written, not evaluated (it fetches the Gufo flake).
-- Throughput was measured on a shared host; a quiet-host number and a
-  tuned CPU kernel are open.

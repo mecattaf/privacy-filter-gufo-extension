@@ -1,0 +1,228 @@
+# Quality
+
+What was measured for privacy_filter 0.1.0 (CPU backend), against what, and
+what was not. The protocol is [EVALUATION.md](EVALUATION.md); the run log
+with evidence labels is [STATUS.md](STATUS.md). Retained summaries are in
+[evidence/frozen-eval/](evidence/frozen-eval/); per-row outputs and
+log-probabilities stayed on the evaluation machine (they contain dataset
+text that may not be redistributed).
+
+Labels: **measured** (run and observed), **reference-captured** (output of
+`opf`, the official runtime), **cpu-tested** (a check that ran on the CPU
+and passed or failed), **assumed** (not checked). Nothing here ran on a GPU
+or an NPU.
+
+In short: every gate passes. Against `opf` FP32 on 1,045 frozen rows
+(300,425 tokens of model input plus the 500-string tokenizer corpus), the
+CPU backend gives the same token ids, the same argmax label at every token,
+the same Viterbi labels in every row and the same 21,910 spans, and opf's
+complete output (spans, placeholders, redacted text, summary) is identical
+in all 545 rows. Log-probabilities agree within
+7.5e-5 on the gated sets; on 10 natural-text rows they differ more, only in
+labels the model rules out (log-probabilities of -21 to -41), which section
+1 traces to router near-ties. Span F1 on 300 English PII-Masking-300k rows
+is 0.920 to 0.930 depending on scoring, next to the card's 0.926. CPU
+throughput on a shared host is 2,280 to 2,640 tokens/s with 8 threads and
+3,060 to 3,710 with 16 (**measured**, section 4).
+
+## 1. Gates
+
+Extension built from commit `dd8f485` (CPU backend, FP32, 16 threads, 4,096-token
+windows) against `opf` @ `f7f00ca7` in FP32 on the CPU.
+
+| # | Gate | Result | Threshold | Verdict |
+| --- | --- | --- | --- | --- |
+| 1 | Tokenizer ids equal tiktoken `o200k_base`; byte offsets round-trip (e) | 500 strings, 15,410 tokens: 0 id mismatches, 0 round-trip failures | 100% | **pass** (cpu-tested) |
+| 2 | Log-softmax max abs difference; argmax and token ids identical (a + d) | 7.5e-5 over 153,771 tokens; 0 argmax and 0 token-id differences | <= 1e-3; 0 | **pass** (cpu-tested) |
+| 3 | Viterbi spans (label, start, end) exact (b + c) | 4,462 of 4,462 (100%); 0 extension-only spans; Viterbi labels identical in 500/500 rows | >= 99.9% | **pass** (cpu-tested) |
+| 3 | Viterbi spans exact (a) | 16 of 16 | 100% | **pass** (cpu-tested) |
+| 3 | Redacted text byte-identical (a) | 5 of 5 (complete output identical in 5 of 5) | 100% | **pass** (cpu-tested) |
+| 4 | Span F1 on (b), sanity | 0.920 typed, 0.924 untyped (gold as given); 0.925 / 0.930 with adjacent gold spans merged; card 0.926 | none (design proposal: within 0.01) | reported; within 0.01 (cpu-tested) |
+| 6 | Service: 8 concurrent = sequential; 131,072 characters windowed, no crash, RSS < 4 GiB | 24/24 equal; HTTP 200 in 22.1 s, 56,263 tokens in 14 windows; peak RSS 3.28 GiB | all equal; < 4 GiB | **pass** (measured) |
+| 5 | Q8 experts | no Q8 path exists | - | not applicable |
+
+Per set:
+
+| Set | Rows | Tokens | Max abs log-prob diff | Rows over 1e-3 | Argmax diffs | Viterbi label rows differing | Spans (opf) | Spans matched exactly | Extension-only spans | Full results differing |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| (a) fixtures | 5 | 145 | 2.7e-05 | 0 | 0 | 0 | 16 | 16 | 0 | 0 |
+| (b) pii300k | 300 | 33,705 | 4.07 | 3 | 0 | 0 | 1,547 | 1,547 | 0 | 0 |
+| (c) spy | 200 | 112,949 | 13.19 | 7 | 0 | 0 | 2,915 | 2,915 | 0 | 0 |
+| (d) adversarial | 40 | 153,626 | 7.5e-05 | 0 | 0 | 0 | 17,432 | 17,432 | 0 | 0 |
+
+"Full results" compares opf's whole schema-1 output (spans with text and
+placeholder, redacted text, summary) after dropping this extension's extra
+byte offsets.
+
+Log-probabilities are gated only on (a) and (d). On (b) and (c), 10 of 500
+rows differ by more than 1e-3 (3 PII-Masking-300k, 7 SPY), up to 13.2.
+Their argmax, Viterbi labels, spans and complete output are still
+identical. The large differences sit in labels the model rules out: the
+reference log-probability where each row's largest difference occurs is
+between -21 and -41. On the argmax label the largest difference is 0.015,
+and in probability 0.008 (**cpu-tested**,
+`evidence/frozen-eval/reference/rows-over-1e-3.jsonl`).
+
+The cause is router near-ties. In each of the 10 rows, the CPU backend's
+top-4 experts first differ from opf's at a token where opf's margin between
+the 4th and 5th largest gate logits is at most 6e-7 (once exactly 0). The
+median margin in those layers is 0.004 to 0.064. There, the two
+implementations pick a different 4th expert. Both compute the gate logits
+as FP32 dot products of length 640 but sum them in a different order, and
+the rounding difference exceeds such a margin. The changed expert output then spreads through
+banded attention (128 tokens each side per later layer). When the flip is
+in the last layer, only that token changes (`val-947`, `legal-1467`).
+**cpu-tested**: `tools/eval/router_margins.py --choices` (opf) against
+`privacy_filter_eval --router-choices` (this backend), compared by
+`tools/eval/router_flips.py` (`evidence/frozen-eval/router-flips.json`).
+
+| Row | Tokens | Largest log-prob difference | On the argmax label | In probability | First flip (layer, token) | opf margin there | Median margin in that layer | Tokens with a different top-4, layers 0 to 7 |
+| --- | ---: | ---: | ---: | ---: | --- | ---: | ---: | --- |
+| pii300k-en-val-947 | 128 | 0.125 | 4.8e-07 | 4.8e-07 | 7, 106 | 1.5e-08 | 0.0084 | 0 0 0 0 0 0 0 1 |
+| pii300k-en-val-5791 | 101 | 2.64 | 0.015 | 8.1e-03 | 1, 74 | 6.0e-07 | 0.0640 | 0 1 0 0 2 0 1 1 |
+| pii300k-en-val-7380 | 150 | 4.07 | 1.8e-03 | 1.7e-03 | 3, 33 | 4.2e-07 | 0.0462 | 0 0 0 1 1 3 6 7 |
+| spy-legal-868 | 806 | 8.72 | 2.8e-06 | 2.8e-06 | 4, 142 | 0 (exact tie) | 0.0100 | 0 0 0 0 1 2 4 8 |
+| spy-legal-1461 | 537 | 6.94 | 1.6e-04 | 1.3e-04 | 5, 273 | 3.0e-08 | 0.0052 | 0 0 0 0 0 1 1 1 |
+| spy-legal-1467 | 605 | 0.822 | 5.7e-07 | 5.4e-07 | 7, 421 | 1.1e-07 | 0.0050 | 0 0 0 0 0 0 0 1 |
+| spy-legal-1470 | 661 | 3.13 | 2.0e-05 | 2.0e-05 | 6, 579 | 3.4e-07 | 0.0043 | 0 0 0 0 0 0 1 1 |
+| spy-legal-1858 | 673 | 2.87 | 9.8e-05 | 5.4e-05 | 3, 572 | 2.1e-07 | 0.0249 | 0 0 0 1 2 1 3 6 |
+| spy-medical-1556 | 548 | 13.19 | 4.3e-04 | 2.6e-04 | 4, 500 | 7.5e-08 | 0.0085 | 0 0 0 0 1 0 2 4 |
+| spy-medical-2577 | 491 | 9.93 | 3.9e-04 | 3.7e-04 | 3, 256 | 8.9e-08 | 0.0246 | 0 0 0 1 4 6 8 11 |
+
+What this means for the NPU backend: a backend whose gate logits are not
+bit-identical to opf's will flip such ties. One with a lower-precision
+router (BF16 gate logits, for example) will flip them more often. On natural
+text, compare it with this harness on spans and Viterbi labels (gate 3)
+and on the argmax-label log-probability, not on the all-label maximum.
+Keep the router in FP32, or show its flip rate with `router_flips.py`.
+
+## 2. Span F1 on PII-Masking-300k (sanity, not a gate)
+
+`opf eval`'s span metric (EVALUATION.md) on the 300 English validation
+rows, typed and untyped, with the gold spans as the dataset gives them and
+with adjacent same-label gold spans merged (the dataset labels first and
+last names as separate spans; the model marks the whole name, which the
+containment metric counts as a false positive against either part).
+
+| Scoring | Precision | Recall | F1 | Predicted spans | Gold spans |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| typed, gold as given | 0.883 | 0.959 | 0.920 | 1,547 | 1,471 |
+| untyped, gold as given | 0.888 | 0.963 | 0.924 | 1,547 | 1,471 |
+| typed, adjacent gold merged | 0.894 | 0.958 | 0.925 | 1,547 | 1,445 |
+| untyped, adjacent gold merged | 0.899 | 0.963 | 0.930 | 1,547 | 1,445 |
+
+Identical for the extension and `opf` FP32 (**cpu-tested**, `report.json`).
+
+The card reports span F1 0.926 for its baseline (all labels, all six
+languages of the test holdout, with rule-based label corrections that are
+not published). These 300 English rows without those corrections are a
+different set; the number shows the label mapping is sane, not that the
+card's figure is reproduced. The extension's and opf's values are equal
+because their spans are (section 1).
+
+## 3. Service (gate 6)
+
+Measured with the module installed by the deployed Gufo 0.41.0 SDK
+(`gufo extension install`), `gufo serve decision --context 262144` on
+127.0.0.1, default 8 threads, weights on the NFS-backed Library
+(`tools/eval/service_check.sh`, evidence `service-report.json`):
+
+- Eight different short requests (from set d: whitespace-only, one
+  character, accented Latin, Chinese, Japanese, Korean, Arabic with
+  directional marks, Devanagari) sent at once, three rounds: 24/24
+  responses identical to the same requests sent one at a time, all HTTP 200.
+  Gufo serializes decide calls with a mutex
+  (`src/serving/decision/decision_service.cpp`); this checks the result, not
+  just the lock.
+- One 131,072-character request (151,159 bytes, 56,263 tokens, 14 windows):
+  HTTP 200 in 22.1 s with 3,545 spans; the server stayed up.
+- Peak resident memory (VmHWM) 3.28 GiB; RSS was 2.95 GiB right after
+  load, most of it the memory-mapped, prefaulted BF16 expert and embedding
+  tables (2.76 GB by tensor sizes). Gate: under 4 GiB. **measured**
+- Load 536 ms with the page cache warm; the eight sequential requests took
+  5 to 38 ms each. **measured**
+
+Before this package the backend prefaulted only the expert tables, so
+every new token id faulted its embedding row in from the NFS-backed
+weights. In the first evaluation run (expert prefault only, busy NFS share)
+the five fixtures (145 tokens) took 15.9 s in the pipeline while the
+process used about 4.5% CPU; after the 256 MB embedding table was added to
+the load-time prefault they took 0.14 s. The page-cache state differed
+between the two runs, so this shows first-touch faults, not a controlled
+before/after; it is the likely cause of the slow first requests the earlier
+serve smoke recorded (STATUS.md). **measured** (both timings), cause
+**assumed** from the 4.5% CPU and the code path.
+
+## 4. CPU throughput (the baseline the NPU must beat)
+
+`privacy_filter_probe --bench N --window 4096` (FP32 oracle kernels, no
+fused multiply-add), weights page-cache warm, nice 10, 12 GiB cap, on
+compute-host (AMD Ryzen AI Max+ 395, 32 hardware threads, kernel
+7.3.4), **shared with other sessions' jobs** (load average 10 to 15 during
+the runs). Tokens are a repeated English paragraph; windows are
+independent, so 32,768 tokens are 8 windows. **measured** (evidence
+`bench-cpu.log`)
+
+| Threads | 512 tokens | 4,096 tokens | 32,768 tokens |
+| ---: | --- | --- | --- |
+| 8 | 0.195 to 0.203 s (2,520 to 2,630 tokens/s) | 1.553 to 1.600 s (2,560 to 2,640 tokens/s) | 12.57 to 14.36 s (2,280 to 2,610 tokens/s) |
+| 16 | 0.140 to 0.167 s (3,060 to 3,650 tokens/s) | 1.105 to 1.166 s (3,510 to 3,710 tokens/s) | 8.92 to 9.11 s (3,600 to 3,680 tokens/s) |
+
+The frozen evaluation itself ran at 2,210 to 4,290 tokens/s with 16 threads
+(per-set totals, including tokenization and Viterbi; short PII-Masking-300k
+rows at the low end, 4,096-token windows of `spy-packed` at the high end). The earlier
+measurement in STATUS.md (1,260 to 1,340 tokens/s with 8 threads) was taken
+at a higher host load; the two are not comparable run to run. A quiet-host
+number is still open.
+
+For scale: `opf` FP32 on the same CPU ran at 17 to 27 tokens/s with 16
+threads on the natural-text sets and up to 49 on the adversarial strings
+(its CPU expert path gathers every token's expert weights; receipts in
+`evidence/frozen-eval/reference/`). **measured**
+
+These are the numbers an NPU backend has to beat on this machine, at the
+same spans (gate 3). None of them was taken on a quiet host.
+
+## 5. Router: rows per expert (for the NPU dispatch plan)
+
+Recorded by `privacy_filter_eval --router-stats` from the CPU backend's
+router choices (top 4 of 128 experts per token), over the natural-text sets
+(fixtures, pii300k, spy) plus `spy-packed` (the 200 SPY rows joined into 26
+texts of at least 4,096 tokens, so that full windows of natural text
+exist): 557 windows, 259,755 tokens. Full tables per layer, per window
+size and per expert: `router-summary.json`. **measured**
+
+| Layer | Max / mean rows per expert (all windows) | Top-8 experts' share | ~94-token windows: active experts / rows per active expert / largest | ~607-token windows: active experts / largest | 4,096-token windows: fewest active experts / largest rows (mean, max) |
+| ---: | ---: | ---: | --- | --- | --- |
+| 0 | 3.97 | 0.177 | 84.8 / 4.53 / 30.6 (max 99) | 126.4 / 100.3 (max 202) | 128 / 608.8, 764 |
+| 1 | 3.11 | 0.151 | 89.6 / 4.22 / 20.5 (max 54) | 125.8 / 70.7 (max 112) | 127 / 443.2, 518 |
+| 2 | 4.11 | 0.193 | 79.0 / 4.84 / 35.6 (max 80) | 126.1 / 87.1 (max 142) | 128 / 554.3, 683 |
+| 3 | 2.59 | 0.140 | 89.1 / 4.25 / 19.8 (max 47) | 127.2 / 60.7 (max 87) | 128 / 376.4, 413 |
+| 4 | 4.46 | 0.191 | 87.8 / 4.29 / 21.8 (max 59) | 127.0 / 91.6 (max 143) | 128 / 570.5, 641 |
+| 5 | 5.08 | 0.191 | 87.7 / 4.28 / 22.8 (max 61) | 127.6 / 92.6 (max 170) | 128 / 614.6, 711 |
+| 6 | 5.38 | 0.210 | 88.4 / 4.26 / 23.7 (max 67) | 126.3 / 97.4 (max 170) | 127 / 637.1, 741 |
+| 7 | 4.64 | 0.163 | 91.7 / 4.07 / 22.1 (max 53) | 127.4 / 85.3 (max 152) | 128 / 562.7, 688 |
+
+So a full 4,096-token window activates every expert in every layer (127 or
+128), with 128 rows per expert on average and the busiest expert at about
+380 to 640 rows on average (at most 764); a typical short request (about 94 tokens) activates
+79 to 92 experts on average with about 4 rows each. No expert is unused over the
+natural sets. The adversarial set is reported separately in the summary:
+its long single-token runs send nearly every token of a window to the same
+experts (up to 4,093 rows of 4,096), the worst case for load balance.
+
+## 6. What was not verified
+
+- No GPU or NPU run of any kind. NPU rows in the README say "not written
+  yet".
+- Throughput on a quiet host; first-request latency with a cold page cache
+  after this package's prefault change (the cold-cache load itself reads
+  2.8 GB from the Library).
+- CredData (the card's secret benchmark): licence and pin not checked; the
+  card's secret span F1 of 0.617 is not re-measured here.
+- Non-English accuracy: only single adversarial strings.
+- Gate 5 of the design (Q8 experts): there is no Q8 path.
+- Other backends and number formats: the harness switch exists
+  (`--backend`, `--number-format`), but this build has `cpu`/`fp32` only.
+- Router flips were located only in the 10 rows whose log-probabilities
+  differ by more than 1e-3; rows below that threshold were not searched.

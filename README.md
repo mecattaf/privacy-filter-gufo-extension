@@ -41,7 +41,20 @@ fields, and a client that expects moderation results needs an adapter.
 This extension reproduces the reference runtime; it does not improve the
 model. [docs/QUALITY.md](docs/QUALITY.md) has the frozen evaluation against
 `opf` (what was measured, the numbers, what was not checked) and
-[docs/EVALUATION.md](docs/EVALUATION.md) the protocol.
+[docs/EVALUATION.md](docs/EVALUATION.md) the protocol. In short, on the CPU
+backend (FP32), against `opf` FP32:
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Tokenizer, 500 strings | ids equal tiktoken `o200k_base`, byte offsets round-trip | cpu-tested |
+| Log-probabilities, fixtures and 40 adversarial strings (153,771 tokens, up to 134,400 per input) | max abs difference 7.5e-5 (gate 1e-3), argmax identical | cpu-tested |
+| Spans, 300 PII-Masking-300k and 200 SPY rows | 4,462 of 4,462 identical (gate 99.9%), complete output identical in every row | cpu-tested |
+| Span F1, 300 English PII-Masking-300k rows | 0.920 to 0.930 by scoring variant (card: 0.926 on its own set) | cpu-tested |
+| 8 concurrent requests; one 131,072-character request | answers equal to sequential ones; 200 in 22 s, peak RSS 3.3 GiB | measured |
+| CPU throughput, shared host | 2,280 to 2,640 tokens/s with 8 threads, 3,060 to 3,710 with 16 | measured |
+| NPU backend | not written yet | - |
+
+Nothing was run on a GPU or an NPU.
 
 ## Use
 
