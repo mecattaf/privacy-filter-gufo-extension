@@ -43,7 +43,8 @@ of `openai/privacy-filter@7ffa9a04` (`models.lock.json` hashes).
 - Before the expert prefault (first smoke): load 956 ms at RSS 374 MiB, but
   the first `decide` took 19.0 s and a second short request 1.1 s, from
   first-use page faults on the NFS-backed weights. The backend now reads the
-  2.5 GB of expert tables once at load (`CpuBackendOptions::prefault_experts`).
+  2.5 GB of expert tables once at load with Gufo's
+  `gufo::platform::PrefaultMappedRange` (`CpuBackendOptions::prefault_experts`).
   The page-cache state of the two runs was not controlled.
 
 ## CPU throughput (measured, `privacy_filter_probe --bench`, warm cache, nice 10, shared host)

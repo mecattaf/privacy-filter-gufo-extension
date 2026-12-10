@@ -48,8 +48,9 @@ public:
 struct CpuBackendOptions {
   std::size_t threads = 0;  // 0: min(8, hardware threads)
   std::size_t max_window = 4096;
-  // Read every page of the memory-mapped expert tables once at load, so that
-  // requests do not pay first-use page faults (slow with network storage).
+  // Populate the memory-mapped expert tables at load (Gufo's
+  // PrefaultMappedRange), so that requests do not pay first-use page faults
+  // (slow with network storage).
   bool prefault_experts = true;
 };
 
