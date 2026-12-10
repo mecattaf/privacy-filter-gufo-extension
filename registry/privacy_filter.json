@@ -8,6 +8,12 @@
     "@mecattaf"
   ],
   "source": "https://github.com/mecattaf/privacy-filter-gufo-extension",
+  "base_model": "OpenAI Privacy Filter",
+  "quantization": [
+    "BF16"
+  ],
+  "drafting": [],
+  "image_input": false,
   "releases": [
     {
       "version": "0.1.0",
