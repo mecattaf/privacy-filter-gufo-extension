@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "models": {
+    "privacy-filter": {
+      "weights": {
+        "source": {
+          "hf": "openai/privacy-filter",
+          "revision": "7ffa9a043d54d1be65afb281eddf0ffbe629385b"
+        },
+        "include": [
+          "README.md",
+          "config.json",
+          "model.safetensors",
+          "tokenizer.json",
+          "tokenizer_config.json",
+          "viterbi_calibration.json"
+        ],
+        "exclude": [],
+        "files": [
+          {
+            "path": "README.md",
+            "size": 11057,
+            "sha256": "48318ff48819858192dbb59f106dd709c3017e447bcc540807df66840a03a695"
+          },
+          {
+            "path": "config.json",
+            "size": 3039,
+            "sha256": "b2b26a4a4a000639ad30b0c264adbefe365bdb567fbd7bb27303b8c438375bd1"
+          },
+          {
+            "path": "model.safetensors",
+            "size": 2798989498,
+            "sha256": "06f66b87650b988b04e218285f9fe3df6a4943416b6ffa8171f07bc56cf12a9d"
+          },
+          {
+            "path": "tokenizer.json",
+            "size": 27868174,
+            "sha256": "0614fe83cadab421296e664e1f48f4261fa8fef6e03e63bb75c20f38e37d07d3"
+          },
+          {
+            "path": "tokenizer_config.json",
+            "size": 234,
+            "sha256": "6c14af9ce1a284d3c3c5146b26efe4cd589c68e1dd4e9d94455606ec911ba774"
+          },
+          {
+            "path": "viterbi_calibration.json",
+            "size": 372,
+            "sha256": "bbc8611ef08a55ed72d64856cbbbb9a91db8dfa881f0a92e2afbad6e4bbc775a"
+          }
+        ]
+      }
+    }
+  }
+}

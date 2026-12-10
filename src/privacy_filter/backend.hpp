@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+// The compute boundary of the privacy filter. A backend turns one window of
+// token ids into per-token label logits; everything around it (tokenizer,
+// windowing, Viterbi decoding, spans, JSON) is shared host code. The CPU
+// backend is the FP32 oracle; an NPU backend (AMD XDNA, wave 2) implements
+// the same interface and is qualified against the CPU one.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace privacy_filter {
+
+class ModelFiles;
+
+// Optional intermediate values for parity tests, all FP32, row-major,
+// [tokens, hidden] unless noted. Backends fill what they can; an NPU backend
+// may leave per-layer taps empty.
+struct ForwardTaps {
+  std::vector<float> embedding;
+  std::vector<std::vector<float>> after_attention;  // per layer
+  std::vector<std::vector<float>> after_mlp;        // per layer
+  std::vector<std::vector<std::int32_t>> router_experts;  // per layer [T, k]
+  std::vector<std::vector<float>> router_weights;         // per layer [T, k]
+  std::vector<float> final_norm;
+};
+
+class Backend {
+public:
+  virtual ~Backend() = default;
+  [[nodiscard]] virtual std::string_view Name() const = 0;
+  // Longest window one Forward call accepts.
+  [[nodiscard]] virtual std::size_t MaxWindow() const = 0;
+  // logits receives [ids.size(), num_labels] FP32 label logits (before
+  // log-softmax). Positions restart at 0 for every call (one window).
+  // Throws std::invalid_argument for ids out of range or a window that is too
+  // long.
+  virtual void Forward(std::span<const std::int32_t> ids,
+                       std::vector<float>* logits,
+                       ForwardTaps* taps = nullptr) = 0;
+};
+
+struct CpuBackendOptions {
+  std::size_t threads = 0;  // 0: min(8, hardware threads)
+  std::size_t max_window = 4096;
+};
+
+// Reads the weights it needs from `model`, which must outlive the backend
+// (expert and embedding tables stay memory-mapped BF16).
+std::unique_ptr<Backend> CreateCpuBackend(const ModelFiles& model,
+                                          const CpuBackendOptions& options);
+
+}  // namespace privacy_filter

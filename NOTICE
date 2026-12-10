@@ -1,0 +1,25 @@
+privacy_filter Gufo extension
+Copyright 2026 the privacy-filter-gufo-extension authors
+
+This product is licensed under the Apache License, Version 2.0 (LICENSE).
+
+It contains code ported from OpenAI Privacy Filter (opf),
+https://github.com/openai/privacy-filter, commit
+f7f00ca7fb869683eb732c010299d901457f19c3, licensed under the Apache License,
+Version 2.0 (LICENSE SHA-256 c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4,
+identical to this repository's LICENSE). The Viterbi decoder, label-to-span
+reconstruction, character offset mapping, whitespace trimming, overlap
+handling, redaction output schema and the forward-pass formulas follow
+opf/_core/decoding.py, opf/_core/spans.py, opf/_core/runtime.py,
+opf/_api.py, opf/_core/sequence_labeling.py and opf/_model/model.py.
+tests/fixtures/reference-cases.jsonl includes the five synthetic examples of
+opf's examples/data/sample_eval_five_examples.jsonl.
+
+It contains code adapted from mecattaf/hy-memory-gufo-extension and
+mecattaf/pplx-decider-gufo-extension (Apache-2.0); see UPSTREAM.md.
+
+The Rust tokenizer bridge links Hugging Face tokenizers 0.23.1 and its
+dependencies; their notices are in third_party/RUST-LICENSES.txt.
+
+The model weights (openai/privacy-filter, Apache-2.0) are not part of this
+repository; Gufo downloads them at the revision pinned in extension.json.

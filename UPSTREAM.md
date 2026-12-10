@@ -1,0 +1,27 @@
+# Source provenance
+
+| Part | Origin | Revision | Licence | How it is used |
+| --- | --- | --- | --- | --- |
+| Public extension API | Gufo `gufo-org/gufo` | v0.41.0, `06aea4c2a05a199eb053e10a14ec6ee4b858673f` (API 0.3.76) | Apache-2.0 | Only `<gufo/ext/...>` headers; `extension.json` declares `api_version`. |
+| Model semantics, decoding, span and output schema | OpenAI Privacy Filter (`opf`), github.com/openai/privacy-filter | `f7f00ca7fb869683eb732c010299d901457f19c3` | Apache-2.0 | Ported to C++ (see below); also the numerical reference (`tools/reference/capture_reference.py` checks the SHA-256 of every opf file it imports). |
+| HF tensor layout | transformers `convert_openai_privacy_filter_weights_to_hf.py` | `7187177f` | Apache-2.0 | Read only: q/k/v split, sinks multiplied by ln 2, `score.bias` added as zeros. The loader reads the HF layout the model repo ships at its root. |
+| Model files | Hugging Face `openai/privacy-filter` | `7ffa9a043d54d1be65afb281eddf0ffbe629385b` | Apache-2.0 | Not copied; pinned in `extension.json` and `models.lock.json`. `tests/fixtures/config.json` and `viterbi_calibration.json` are byte copies (SHA-256 in `models.lock.json`). |
+| Safetensors lookup, tokenizer wrapper, Rust tokenizer crate and its CMake, Cargo.lock | `mecattaf/hy-memory-gufo-extension` | `8f420caeadf1fde50fc90b9438e0e11a84f7713b` | Apache-2.0 | Adapted: `model_files.*`, `tokenizer.cpp`, `tokenizer-rs/` (no chat templates; byte-level pieces for offsets). Cargo.lock is hy-memory's, pruned by Cargo (no version changed). The Rust notice bundle is derived from hy-memory's by `tools/subset_rust_licenses.py`. Grouped expert routing order follows its MoE path. |
+| Decision provider glue | `mecattaf/pplx-decider-gufo-extension` | `e03b0ad1a4778c3ad208364e9a359c723f016073` | Apache-2.0 | Adapted: provider registration and runner shape (`provider.cpp`). |
+| Structural reference | privacy-filter.cpp (LocalAI) | `3b87bf8793f440a20fe8b2dcd00f6f27e3bfd69d` | MIT | Studied for the overall C++ pipeline layout only. No code is copied from it. |
+
+## Ported opf functions
+
+| This repository | opf @ f7f00ca7 |
+| --- | --- |
+| `cpu_kernels.cpp` `BuildRope`, `ApplyRope` | `opf/_model/model.py` `RotaryEmbedding` (YaRN concentration and inverse frequencies, interleaved pairs) |
+| `cpu_kernels.cpp` `BandedSinkAttention` | `model.py` banded `sdpa` with per-head sinks (natural-log sinks in the HF layout) |
+| `cpu_kernels.cpp` `TopKSoftmax`, `ClampedSwiglu` | `model.py` `MLPBlock.forward`, `swiglu` |
+| `cpu_backend.cpp` | `model.py` `Transformer`, `TransformerBlock`, `AttentionBlock`, `MLPBlock` |
+| `decoding.cpp` `ViterbiDecoder` | `opf/_core/decoding.py` `ViterbiCRFDecoder` |
+| `decoding.cpp` `LabelsToSpans`, `TokenCharRanges`, `TrimWhitespace`, `DiscardOverlappingByLabel` | `opf/_core/spans.py`, `opf/_core/sequence_labeling.py` |
+| `redactor.cpp` | `opf/_core/runtime.py` `predict_text`, `opf/_api.py` `redact` output |
+
+The numerical reference also runs transformers 5.17.0's FP32 port of the HF
+layout (`OpenAIPrivacyFilterForTokenClassification`) as a cross-check of the
+layout conversion.

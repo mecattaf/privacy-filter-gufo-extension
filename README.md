@@ -1,0 +1,95 @@
+# privacy_filter: OpenAI Privacy Filter for Gufo
+
+A Gufo decision provider for
+[openai/privacy-filter](https://huggingface.co/openai/privacy-filter): a
+bidirectional token classifier that finds personally identifiable
+information (PII) and secrets in text and returns character spans and a
+redacted copy. The output follows the reference runtime's (`opf`) result
+schema.
+
+- Model: 8 layers, hidden size 640, 128-expert top-4 mixture of experts
+  (about 50M active of 1.4B parameters), banded attention (128 tokens each
+  side) with per-head sinks, o200k_base tokenizer, 33 BIES labels over 8
+  categories: `account_number`, `private_address`, `private_date`,
+  `private_email`, `private_person`, `private_phone`, `private_url`, `secret`.
+- Weights: original BF16 `model.safetensors` at revision
+  `7ffa9a043d54d1be65afb281eddf0ffbe629385b` (2.8 GB), pinned in
+  `extension.json` and `models.lock.json`.
+- Backends: `cpu` (this release). The CPU backend computes in FP32 from the
+  BF16 checkpoint and is the oracle and baseline for a planned NPU backend.
+  It needs no GPU, so the provider is available in every Gufo build.
+
+## Limits (read before relying on it)
+
+Privacy Filter is a redaction and data-minimisation aid, not an
+anonymisation, compliance or safety guarantee (model card). It misses
+spans: OpenAI's own evaluation reports span F1 0.926 on PII-Masking-300k but
+only 0.617 for secrets on CredData, and recall for clue-free addresses
+(0.214) and dates (0.220) is low. It is primarily English and degrades on
+non-Latin scripts. The label policy is fixed; changing it needs finetuning.
+Use it as one layer of a privacy design, with review where mistakes matter.
+
+## Use
+
+```sh
+gufo extension install https://github.com/mecattaf/privacy-filter-gufo-extension
+gufo decide --model /path/to/privacy-filter --request request.json
+gufo serve decision --model /path/to/privacy-filter      # POST /v1/systemone
+```
+
+Request (JSON object; unknown fields are rejected with 400):
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `text` | string (UTF-8) | required | Text to scan. |
+| `output_mode` | `"typed"` or `"redacted"` | `"typed"` | `typed` keeps the category in each span and placeholder (`<PRIVATE_PERSON>`); `redacted` uses label `redacted` and `<REDACTED>`. |
+| `decode_mode` | `"viterbi"` or `"argmax"` | `"viterbi"` | Constrained BIES Viterbi with the model's calibration biases, or per-token argmax. |
+| `trim_whitespace` | boolean | `true` | Trim Unicode whitespace (Python `str.isspace`) from span edges. |
+| `discard_overlapping_predicted_spans` | boolean | `false` | Keep only non-overlapping spans per label. |
+
+Response: `schema_version` 1, `summary` (`output_mode`, `span_count`,
+`by_label`, `decoded_mismatch`), `text`, `detected_spans` (`label`, `start`,
+`end` in Unicode code points as in opf, `text`, `placeholder`, plus
+`byte_start`/`byte_end` UTF-8 offsets), `redacted_text`, and `warning` when
+the tokenizer could not reproduce the input exactly.
+
+Options for `gufo decide` and `gufo serve decision`:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--context N` (Gufo) | 8192 | Largest request in tokens; longer requests get 400. |
+| `--privacy-filter-window N` | 4096 | Tokens per forward window (opf's CPU default). Text is split into non-overlapping windows exactly as opf does. |
+| `--privacy-filter-threads N` | min(8, hardware threads) | CPU threads. |
+| `--privacy-filter-backend` | `cpu` | Only `cpu` exists in this release. |
+
+## Build and test
+
+The extension builds with Gufo's extension SDK (`gufo extension install`) or
+in tree (`-DGUFO_EXTENSION_DIRS=...`). The Rust tokenizer bridge builds
+offline with `cargo --frozen`; see `THIRD_PARTY_NOTICES.md` for preparing
+the locked crates.
+
+```sh
+ctest -R '^privacy_filter\.' -L cpu
+```
+
+- `privacy_filter.unit`: operators against double-precision references,
+  Viterbi and span reconstruction against goldens captured from opf, config
+  contract. Needs nothing.
+- `privacy_filter.tokenizer`: the model's `tokenizer.json` through the Rust
+  bridge against tiktoken o200k_base ids and opf's character offsets.
+  Needs `GUFO_PRIVACY_FILTER_MODEL`.
+- `privacy_filter.forward`: the CPU backend and whole pipeline against opf
+  FP32 (log-probabilities within 1e-3, identical labels, spans and output),
+  layer taps and router choices. Needs `GUFO_PRIVACY_FILTER_MODEL` and
+  `GUFO_PRIVACY_FILTER_REFERENCE` (a directory written by
+  `tools/reference/capture_reference.py`).
+
+Model-dependent tests skip (exit 77) without their variables.
+`docs/STATUS.md` records what has been run, with evidence labels.
+`docs/MODEL-CONTRACT.md` describes the checkpoint contract the loader
+enforces.
+
+## Licence
+
+Apache-2.0. See `NOTICE`, `UPSTREAM.md` and `THIRD_PARTY_NOTICES.md`.
