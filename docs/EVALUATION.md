@@ -31,7 +31,9 @@ on PII-Masking-300k) is a sanity check of the label mapping, not a gate.
   (same ids, same length). Each window starts at position 0, so equal ids
   give equal logits; only the >128k-token adversarial input repeats windows.
   The first cache hit of a run is recomputed and compared; the receipt
-  records the difference (see QUALITY.md).
+  records the difference. In the CPU FP32 run it was 0.0 (31 hits, 2
+  misses on the 134,400-token input; receipt
+  `evidence/frozen-eval/reference/adversarial.00037.receipt.json`).
 
 ## Frozen sets
 
@@ -136,7 +138,14 @@ python3 -I tools/eval/frozen_eval.py compare --data $D --tiktoken-cache $D/tikto
 # 6. Service gate, with the module installed into $STORE.
 GUFO_EXTENSIONS_DIR=$STORE tools/eval/service_check.sh gufo $MODEL \
   $D/cases/adversarial.jsonl $D/service
+# 7. Router rows per expert (the extension run writes *.router.json).
+python3 -I tools/eval/router_summary.py $D/ext-cpu-fp32 --out router-summary.json
 ```
+
+`frozen_eval.py expand` also writes `spy-packed.jsonl`: the SPY rows joined
+in order into texts of at least 4,096 tokens. It feeds only the router
+statistics (no frozen row reaches a full window); it has no gate and no
+reference run.
 
 The opf reference runs at about 25 to 36 tokens/s on this CPU (measured,
 16 threads; its CPU MoE path gathers each token's expert weights), so the

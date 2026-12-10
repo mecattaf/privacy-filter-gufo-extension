@@ -1,0 +1,14 @@
+{
+ "concurrent_requests_equal_sequential": "24/24",
+ "concurrent_http_codes": [
+  "200"
+ ],
+ "long_request_characters": 131072,
+ "long_request_http": "200",
+ "long_request_seconds": 22.10176,
+ "long_request_spans": 3545,
+ "peak_rss_kib": 3444172,
+ "peak_rss_gib": 3.285,
+ "server_alive_after": true,
+ "pass": true
+}

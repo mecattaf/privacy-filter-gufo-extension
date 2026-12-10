@@ -1,0 +1,30 @@
+{
+ "kind": "extension",
+ "backend": "cpu",
+ "number_format": "fp32",
+ "set": "tokenizer",
+ "threads": 16,
+ "window": 4096,
+ "seconds": 2.0,
+ "argv": [
+  "/var/tmp/extension-tests/data/privacy-filter/build/extensions/build/privacy_filter/build/privacy_filter_eval",
+  "--model",
+  "/opt/models/weights/gufoext-privacy-filter",
+  "--cases",
+  "/var/tmp/extension-tests/data/privacy-filter/cases/tokenizer.jsonl",
+  "--out",
+  "/var/tmp/extension-tests/data/privacy-filter/ext-cpu-fp32/tokenizer.00000.jsonl",
+  "--log-probs",
+  "/var/tmp/extension-tests/data/privacy-filter/ext-cpu-fp32/tokenizer.00000.f32",
+  "--backend",
+  "cpu",
+  "--number-format",
+  "fp32",
+  "--threads",
+  "16",
+  "--window",
+  "4096",
+  "--tokenize-only"
+ ],
+ "host": "compute-host"
+}

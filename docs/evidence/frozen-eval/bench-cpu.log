@@ -1,0 +1,44 @@
+bench threads=8 tokens=512 load_before=15.11 11.88 11.59
+loaded in 0.54 s
+run 0: 512 tokens in 0.199 s (2568 tokens/s)
+run 1: 512 tokens in 0.195 s (2630 tokens/s)
+run 2: 512 tokens in 0.196 s (2614 tokens/s)
+run 3: 512 tokens in 0.203 s (2522 tokens/s)
+run 4: 512 tokens in 0.198 s (2592 tokens/s)
+{"tokens":512,"window":4096,"threads":8,"load_seconds":0.538910639,"seconds":[0.199411492,0.194666591,0.195855146,0.203003617,0.19755925]}
+bench threads=8 tokens=4096 load_before=14.62 11.83 11.57
+loaded in 0.54 s
+run 0: 4096 tokens in 1.557 s (2631 tokens/s)
+run 1: 4096 tokens in 1.553 s (2638 tokens/s)
+run 2: 4096 tokens in 1.559 s (2628 tokens/s)
+run 3: 4096 tokens in 1.561 s (2625 tokens/s)
+run 4: 4096 tokens in 1.600 s (2560 tokens/s)
+{"tokens":4096,"window":4096,"threads":8,"load_seconds":0.536833894,"seconds":[1.557070814,1.552896185,1.558734052,1.560603468,1.599709752]}
+bench threads=8 tokens=32768 load_before=14.17 11.79 11.56
+loaded in 0.69 s
+run 0: 32768 tokens in 14.360 s (2282 tokens/s)
+run 1: 32768 tokens in 12.676 s (2585 tokens/s)
+run 2: 32768 tokens in 12.568 s (2607 tokens/s)
+{"tokens":32768,"window":4096,"threads":8,"load_seconds":0.685467047,"seconds":[14.360023139,12.67613075,12.567969723]}
+bench threads=16 tokens=512 load_before=12.32 11.75 11.56
+loaded in 0.92 s
+run 0: 512 tokens in 0.167 s (3060 tokens/s)
+run 1: 512 tokens in 0.156 s (3286 tokens/s)
+run 2: 512 tokens in 0.145 s (3537 tokens/s)
+run 3: 512 tokens in 0.155 s (3313 tokens/s)
+run 4: 512 tokens in 0.140 s (3649 tokens/s)
+{"tokens":512,"window":4096,"threads":16,"load_seconds":0.920812938,"seconds":[0.167341111,0.155795973,0.144756824,0.154540191,0.14030302]}
+bench threads=16 tokens=4096 load_before=12.32 11.75 11.56
+loaded in 0.53 s
+run 0: 4096 tokens in 1.166 s (3512 tokens/s)
+run 1: 4096 tokens in 1.126 s (3639 tokens/s)
+run 2: 4096 tokens in 1.134 s (3613 tokens/s)
+run 3: 4096 tokens in 1.116 s (3672 tokens/s)
+run 4: 4096 tokens in 1.105 s (3706 tokens/s)
+{"tokens":4096,"window":4096,"threads":16,"load_seconds":0.530918076,"seconds":[1.166340177,1.125726009,1.133813036,1.115520509,1.105104774]}
+bench threads=16 tokens=32768 load_before=12.61 11.82 11.59
+loaded in 0.54 s
+run 0: 32768 tokens in 9.108 s (3598 tokens/s)
+run 1: 32768 tokens in 8.945 s (3663 tokens/s)
+run 2: 32768 tokens in 8.917 s (3675 tokens/s)
+{"tokens":32768,"window":4096,"threads":16,"load_seconds":0.537029308,"seconds":[9.108392924,8.945374087,8.916608273]}

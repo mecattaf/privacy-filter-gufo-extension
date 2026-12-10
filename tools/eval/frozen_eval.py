@@ -468,24 +468,34 @@ def cmd_compare(args) -> int:
     report["sets"] = per_set
 
     a, d, b, c = (per_set[k] for k in ("fixtures", "adversarial", "pii300k", "spy"))
-    complete = all(per_set[k]["rows_with_reference"] == per_set[k]["rows"] ==
-                   per_set[k]["rows_with_extension"] for k in SETS)
-    report["complete"] = complete
+
+    def covered(*sets: dict) -> bool:
+        return all(x["rows_with_reference"] == x["rows"] == x["rows_with_extension"] for x in sets)
+
+    def verdict(ok: bool, *sets: dict):
+        # A gate over rows that are not all present on both sides has no
+        # verdict (None), not a pass.
+        return ok if covered(*sets) else None
+
+    report["complete"] = covered(*(per_set[k] for k in SETS))
     report["gates"]["log_softmax_a_d"] = {
         "max_abs": max(a["max_abs_log_prob"], d["max_abs_log_prob"]), "threshold": 1e-3,
         "argmax_differences": a["argmax_differences"] + d["argmax_differences"],
         "tokens": a["tokens"] + d["tokens"],
-        "pass": max(a["max_abs_log_prob"], d["max_abs_log_prob"]) <= 1e-3
-        and a["argmax_differences"] + d["argmax_differences"] == 0
-        and a["id_mismatch_rows"] + d["id_mismatch_rows"] == 0}
+        "pass": verdict(max(a["max_abs_log_prob"], d["max_abs_log_prob"]) <= 1e-3
+                        and a["argmax_differences"] + d["argmax_differences"] == 0
+                        and a["id_mismatch_rows"] + d["id_mismatch_rows"] == 0, a, d)}
     bc_total = b["ref_spans"] + b["ext_only_spans"] + c["ref_spans"] + c["ext_only_spans"]
-    bc_match = (b["matched_spans"] + c["matched_spans"]) / bc_total if bc_total else 1.0
-    report["gates"]["spans_b_c"] = {"exact_match": bc_match, "threshold": 0.999,
-                                    "spans": bc_total, "pass": bc_match >= 0.999}
+    bc_match = (b["matched_spans"] + c["matched_spans"]) / bc_total if bc_total else None
+    report["gates"]["spans_b_c"] = {"exact_match": bc_match, "threshold": 0.999, "spans": bc_total,
+                                    "rows_compared": min(b["rows_with_reference"], b["rows_with_extension"])
+                                    + min(c["rows_with_reference"], c["rows_with_extension"]),
+                                    "rows": b["rows"] + c["rows"],
+                                    "pass": verdict(bc_match is not None and bc_match >= 0.999, b, c)}
     report["gates"]["spans_a"] = {"exact_match": a["span_exact_match"], "threshold": 1.0,
-                                  "pass": a["span_exact_match"] == 1.0}
+                                  "pass": verdict(a["span_exact_match"] == 1.0, a)}
     report["gates"]["redacted_text_a"] = {"mismatch_rows": a["redacted_text_mismatch_rows"],
-                                          "pass": a["redacted_text_mismatch_rows"] == 0}
+                                          "pass": verdict(a["redacted_text_mismatch_rows"] == 0, a)}
 
     # Sanity (not a gate): span F1 on PII-Masking-300k vs the card's 0.926.
     pii_cases = read_jsonl(args.data / "cases" / "pii300k.jsonl")
