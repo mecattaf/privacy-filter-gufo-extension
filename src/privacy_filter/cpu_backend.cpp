@@ -9,10 +9,12 @@
 // follows the routing structure of mecattaf/hy-memory-gufo-extension's MoE
 // path (Apache-2.0), on the CPU.
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <utility>
 
 #include "backend.hpp"
 #include "cpu_kernels.hpp"
@@ -142,6 +144,8 @@ public:
           model.Get(p + "mlp.experts.down_proj_bias", Dtype::kBF16, {E, H})
               .ToFloat();
     }
+    if (options.prefault_experts)
+      PrefaultExperts();
     rope_ = kernels::BuildRope(config_.head_dim, config_.rope_theta,
                                config_.rope_factor,
                                config_.rope_initial_context,
@@ -206,6 +210,39 @@ public:
   }
 
 private:
+  // Touch one byte per 4 KiB of every expert table, in parallel. The tables
+  // stay mapped (2.5 GB); this only moves their first-use page faults from
+  // the first requests to load time. Measured before this existed: a first
+  // 34-token request with the weights on NFS took 19 s, a warm one 0.08 s.
+  void PrefaultExperts() {
+    const std::size_t E = config_.experts;
+    const std::size_t H = config_.hidden;
+    const std::size_t I = config_.intermediate;
+    const std::size_t gate_up_bytes = E * H * 2 * I * sizeof(std::uint16_t);
+    const std::size_t down_bytes = E * I * H * sizeof(std::uint16_t);
+    constexpr std::size_t kPiece = std::size_t{1} << 20;
+    constexpr std::size_t kPage = 4096;
+    std::vector<std::pair<const unsigned char*, std::size_t>> pieces;
+    auto add = [&](const std::uint16_t* table, std::size_t bytes) {
+      const auto* base = reinterpret_cast<const unsigned char*>(table);
+      for (std::size_t offset = 0; offset < bytes; offset += kPiece)
+        pieces.emplace_back(base + offset, std::min(kPiece, bytes - offset));
+    };
+    for (const Layer& layer : layers_) {
+      add(layer.gate_up, gate_up_bytes);
+      add(layer.down, down_bytes);
+    }
+    std::atomic<unsigned> sink{0};
+    pool_.For(pieces.size(), 8, [&](std::size_t a, std::size_t b) {
+      unsigned sum = 0;
+      for (std::size_t i = a; i < b; ++i)
+        for (std::size_t offset = 0; offset < pieces[i].second; offset += kPage)
+          sum += *static_cast<const volatile unsigned char*>(pieces[i].first +
+                                                            offset);
+      sink.fetch_add(sum, std::memory_order_relaxed);
+    });
+  }
+
   // opf AttentionBlock.forward (model.py:583-659).
   void Attention(const Layer& layer, std::vector<float>* x) {
     const std::size_t T = x->size() / config_.hidden;

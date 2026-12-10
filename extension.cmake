@@ -85,8 +85,9 @@ endif()
 
 # Tests (ctest -R '^privacy_filter\.'). The unit test needs nothing; the
 # tokenizer and forward tests read the model directory named by
-# GUFO_PRIVACY_FILTER_MODEL (and the reference capture named by
-# GUFO_PRIVACY_FILTER_REFERENCE) and skip (77) without them.
+# GUFO_PRIVACY_FILTER_MODEL and skip (77) without it. The forward test
+# compares with the committed opf capture in tests/fixtures/reference
+# (GUFO_PRIVACY_FILTER_REFERENCE selects another).
 if(TARGET privacy_filter_unit_test)
   add_test(NAME privacy_filter.unit COMMAND privacy_filter_unit_test
     "${GUFO_EXTENSION_BUILD_ROOT}/tests/fixtures")
@@ -100,7 +101,8 @@ if(TARGET privacy_filter_tokenizer_test)
     LABELS "privacy_filter;cpu;tokenizer;external-model" SKIP_RETURN_CODE 77)
 endif()
 if(TARGET privacy_filter_forward_test)
-  add_test(NAME privacy_filter.forward COMMAND privacy_filter_forward_test)
+  add_test(NAME privacy_filter.forward COMMAND privacy_filter_forward_test
+    "${GUFO_EXTENSION_BUILD_ROOT}/tests/fixtures/reference")
   set_tests_properties(privacy_filter.forward PROPERTIES
     LABELS "privacy_filter;cpu;forward;external-model;slow"
     SKIP_RETURN_CODE 77 TIMEOUT 3600)

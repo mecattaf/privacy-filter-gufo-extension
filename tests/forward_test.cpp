@@ -2,10 +2,11 @@
 // The CPU backend and the whole redaction pipeline against the official
 // runtime: opf @ f7f00ca7 in FP32 (gates) and in its default BF16 (reported),
 // plus transformers' FP32 port of the HF layout (reported). Needs
-// GUFO_PRIVACY_FILTER_MODEL (the model directory) and
-// GUFO_PRIVACY_FILTER_REFERENCE (the directory capture_reference.py wrote).
-// Optional: GUFO_PRIVACY_FILTER_THREADS, GUFO_PRIVACY_FILTER_REPORT (path of
-// a JSON report to write).
+// GUFO_PRIVACY_FILTER_MODEL (the model directory). The reference is the
+// directory capture_reference.py wrote: argv[1] (ctest passes the committed
+// tests/fixtures/reference), or GUFO_PRIVACY_FILTER_REFERENCE to use another
+// capture. Optional: GUFO_PRIVACY_FILTER_THREADS, GUFO_PRIVACY_FILTER_REPORT
+// (path of a JSON report to write).
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -117,12 +118,15 @@ std::vector<std::string> SpanKeys(const Value& result) {
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
   const char* model = std::getenv("GUFO_PRIVACY_FILTER_MODEL");
   const char* reference = std::getenv("GUFO_PRIVACY_FILTER_REFERENCE");
+  if ((!reference || !*reference) && argc > 1)
+    reference = argv[1];
   if (!model || !*model || !reference || !*reference) {
     std::printf(
-        "set GUFO_PRIVACY_FILTER_MODEL and GUFO_PRIVACY_FILTER_REFERENCE\n");
+        "set GUFO_PRIVACY_FILTER_MODEL to the model directory (and pass or "
+        "set GUFO_PRIVACY_FILTER_REFERENCE)\n");
     return 77;
   }
   std::size_t threads = 8;

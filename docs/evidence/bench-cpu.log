@@ -1,0 +1,30 @@
+6.53 13.25 14.45 2/999 3
+loaded in 1.04 s
+run 0: 512 tokens in 0.500 s (1024 tokens/s)
+run 1: 512 tokens in 0.432 s (1186 tokens/s)
+run 2: 512 tokens in 0.428 s (1198 tokens/s)
+run 3: 512 tokens in 0.425 s (1203 tokens/s)
+run 4: 512 tokens in 0.439 s (1166 tokens/s)
+{"tokens":512,"window":4096,"threads":8,"load_seconds":1.044293269,"seconds":[0.499827681,0.431532294,0.427523595,0.425438774,0.43922462]}
+loaded in 1.04 s
+run 0: 4096 tokens in 3.265 s (1255 tokens/s)
+run 1: 4096 tokens in 3.249 s (1261 tokens/s)
+run 2: 4096 tokens in 3.169 s (1292 tokens/s)
+run 3: 4096 tokens in 3.166 s (1294 tokens/s)
+run 4: 4096 tokens in 3.049 s (1343 tokens/s)
+{"tokens":4096,"window":4096,"threads":8,"load_seconds":1.039724646,"seconds":[3.264775448,3.24887816,3.169252985,3.166050462,3.048897552]}
+loaded in 1.04 s
+run 0: 512 tokens in 0.275 s (1862 tokens/s)
+run 1: 512 tokens in 0.284 s (1806 tokens/s)
+run 2: 512 tokens in 0.300 s (1707 tokens/s)
+run 3: 512 tokens in 0.280 s (1827 tokens/s)
+run 4: 512 tokens in 0.284 s (1805 tokens/s)
+{"tokens":512,"window":4096,"threads":16,"load_seconds":1.039696622,"seconds":[0.274972456,0.283526763,0.299867774,0.280276441,0.283593308]}
+loaded in 1.04 s
+run 0: 4096 tokens in 2.124 s (1929 tokens/s)
+run 1: 4096 tokens in 2.087 s (1963 tokens/s)
+run 2: 4096 tokens in 2.092 s (1958 tokens/s)
+run 3: 4096 tokens in 2.161 s (1895 tokens/s)
+run 4: 4096 tokens in 2.060 s (1988 tokens/s)
+{"tokens":4096,"window":4096,"threads":16,"load_seconds":1.035404961,"seconds":[2.123906526,2.087055333,2.092188205,2.161192144,2.059922525]}
+8.22 12.88 14.28 2/993 51

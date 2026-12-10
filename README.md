@@ -15,6 +15,8 @@ schema.
 - Weights: original BF16 `model.safetensors` at revision
   `7ffa9a043d54d1be65afb281eddf0ffbe629385b` (2.8 GB), pinned in
   `extension.json` and `models.lock.json`.
+- Memory: the BF16 expert tables stay memory-mapped and are read in at load
+  (about 2.8 GB resident).
 - Backends: `cpu` (this release). The CPU backend computes in FP32 from the
   BF16 checkpoint and is the oracle and baseline for a planned NPU backend.
   It needs no GPU, so the provider is available in every Gufo build.
@@ -81,9 +83,10 @@ ctest -R '^privacy_filter\.' -L cpu
   Needs `GUFO_PRIVACY_FILTER_MODEL`.
 - `privacy_filter.forward`: the CPU backend and whole pipeline against opf
   FP32 (log-probabilities within 1e-3, identical labels, spans and output),
-  layer taps and router choices. Needs `GUFO_PRIVACY_FILTER_MODEL` and
-  `GUFO_PRIVACY_FILTER_REFERENCE` (a directory written by
-  `tools/reference/capture_reference.py`).
+  layer taps and router choices. Needs `GUFO_PRIVACY_FILTER_MODEL`; the
+  opf capture it compares with is committed in `tests/fixtures/reference`
+  (written by `tools/reference/capture_reference.py`;
+  `GUFO_PRIVACY_FILTER_REFERENCE` selects another capture).
 
 Model-dependent tests skip (exit 77) without their variables.
 `docs/STATUS.md` records what has been run, with evidence labels.

@@ -1,0 +1,124 @@
+WARNING: /var/tmp/extension-tests/privacy-filter-gufo-extension has not been validated by the Gufo maintainers.
+It may contain malicious code, which runs while it builds and in every
+gufo command that loads it. Review the source before continuing.
+loading initial cache file /var/tmp/extension-tests/sdk/gufo-0.41.0-sdk/lib/gufo/sdk/profile.cmake
+-- The C compiler identification is GNU 16.2.0
+-- The CXX compiler identification is GNU 16.2.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /nix/store/r5ri78axx1qggkjq3vawywlzglg70b5w-gcc-wrapper-16.2.0/bin/gcc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /nix/store/r5ri78axx1qggkjq3vawywlzglg70b5w-gcc-wrapper-16.2.0/bin/g++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Found ICU: /nix/store/i8jf1bw06qbvb9w7apkz1zy796fnyizw-icu4c-78.3-dev/include (found version "78.3") found components: uc i18n
+-- gufo: unshipped discovered extension privacy_filter
+-- gufo: extension mode=discovery; included=[privacy_filter]; excluded=[]
+-- The HIP compiler identification is Clang 24.0.0
+-- Detecting HIP compiler ABI info
+-- Detecting HIP compiler ABI info - done
+-- Check for working HIP compiler: /nix/store/92bpbb2rmrkszhw83x63x7qzj9jsz324-rocm-toolchain/bin/clang - skipped
+-- Detecting HIP compile features
+-- Detecting HIP compile features - done
+-- Configuring done (4.8s)
+-- Generating done (0.0s)
+-- Build files have been written to: /var/tmp/extension-tests/privacy-filter-gufo-extension.modules-1796917533/store/.staging/build
+[0/2] Re-checking globbed directories...
+[1/13] Building the privacy-filter tokenizer with cargo --frozen (offline; uses crates prepared by cargo fetch --locked or a vendored source)
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling serde_core v1.0.229
+   Compiling libc v0.2.191
+   Compiling cfg-if v1.0.5
+   Compiling crossbeam-utils v0.8.23
+   Compiling ident_case v1.0.1
+   Compiling memchr v2.8.3
+   Compiling serde v1.0.229
+   Compiling fnv v1.0.7
+   Compiling strsim v0.11.1
+   Compiling zerocopy v0.8.66
+   Compiling crossbeam-epoch v0.9.21
+   Compiling find-msvc-tools v0.1.16
+   Compiling crossbeam-deque v0.8.8
+   Compiling shlex v2.0.1
+   Compiling getrandom v0.3.4
+   Compiling rayon-core v1.13.0
+   Compiling rustversion v1.0.23
+   Compiling pkg-config v0.3.34
+   Compiling either v1.19.0
+   Compiling getrandom v0.4.3
+   Compiling version_check v0.9.5
+   Compiling regex-syntax v0.8.12
+   Compiling itoa v1.0.19
+   Compiling minimal-lexical v0.2.1
+   Compiling once_cell v1.21.4
+   Compiling esaxx-rs v0.1.10
+   Compiling thiserror v2.0.21
+   Compiling ryu v1.0.23
+   Compiling serde_json v1.0.145
+   Compiling paste v1.0.15
+   Compiling bitflags v2.13.2
+   Compiling base64 v0.13.1
+   Compiling smallvec v1.16.6
+   Compiling cc v1.12.0
+   Compiling unicode-segmentation v1.13.3
+   Compiling itertools v0.14.0
+   Compiling static_assertions v1.1.0
+   Compiling pastey v0.2.3
+   Compiling macro_rules_attribute-proc_macro v0.2.3
+   Compiling ahash v0.8.15
+   Compiling unicode-normalization-alignments v0.1.12
+   Compiling daachorse v1.0.1
+   Compiling log v0.4.35
+   Compiling unicode_categories v0.1.1
+   Compiling aho-corasick v1.1.5
+   Compiling nom v7.1.3
+   Compiling macro_rules_attribute v0.2.3
+   Compiling castaway v0.2.4
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling onig_sys v69.9.3
+   Compiling rayon v1.12.0
+   Compiling rand_core v0.9.5
+   Compiling regex-automata v0.4.19
+   Compiling serde_derive v1.0.229
+   Compiling thiserror-impl v2.0.21
+   Compiling darling_core v0.20.11
+   Compiling rayon-cond v0.4.0
+   Compiling monostate-impl v0.1.18
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_chacha v0.9.0
+   Compiling monostate v0.1.18
+   Compiling rand v0.9.5
+   Compiling regex v1.13.2
+   Compiling darling_macro v0.20.11
+   Compiling compact_str v0.9.1
+   Compiling spm_precompiled v0.1.4
+   Compiling dary_heap v0.3.9
+   Compiling darling v0.20.11
+   Compiling derive_builder_core v0.20.2
+   Compiling derive_builder_macro v0.20.2
+   Compiling derive_builder v0.20.2
+   Compiling onig v6.5.3
+   Compiling tokenizers v0.23.1
+   Compiling privacy-filter-tokenizer v0.1.0 (/var/tmp/extension-tests/privacy-filter-gufo-extension.modules-1796917533/store/.staging/source/src/privacy_filter/tokenizer-rs)
+    Finished `release` profile [optimized] target(s) in 27.18s
+[2/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/privacy-filter-gufo-extension.modules-1796917533/store/.staging/source/src/privacy_filter/thread_pool.cpp.o
+[3/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/privacy-filter-gufo-extension.modules-1796917533/store/.staging/source/src/privacy_filter/tokenizer.cpp.o
+[4/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/privacy-filter-gufo-extension.modules-1796917533/store/.staging/source/src/privacy_filter/cpu_kernels.cpp.o
+[5/13] Building CXX object CMakeFiles/gufo_ext_module_privacy_filter.dir/extensions/gufo_ext_module_privacy_filter/module.cpp.o
+[6/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/privacy-filter-gufo-extension.modules-1796917533/store/.staging/source/src/privacy_filter/model_files.cpp.o
+[7/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/privacy-filter-gufo-extension.modules-1796917533/store/.staging/source/src/privacy_filter/provider.cpp.o
+[8/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/privacy-filter-gufo-extension.modules-1796917533/store/.staging/source/src/privacy_filter/cpu_backend.cpp.o
+[9/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/privacy-filter-gufo-extension.modules-1796917533/store/.staging/source/src/privacy_filter/decoding.cpp.o
+[10/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/privacy-filter-gufo-extension.modules-1796917533/store/.staging/source/src/privacy_filter/redactor.cpp.o
+[11/13] Linking CXX static library extensions/build/privacy_filter/build/libgufo_privacy_filter.a
+[12/13] Linking CXX shared module extension-modules/gufo-ext-privacy_filter.so
+Installed privacy_filter 0.1.0 (/var/tmp/extension-tests/privacy-filter-gufo-extension, sha256 01ba06746cab)

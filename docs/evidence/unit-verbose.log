@@ -1,0 +1,8 @@
+216: Test command: /var/tmp/extension-tests/privacy-filter-gufo-extension.build/extensions/build/privacy_filter/build/privacy_filter_unit_test "/var/tmp/extension-tests/privacy-filter-gufo-extension/tests/fixtures"
+216: Working Directory: /var/tmp/extension-tests/privacy-filter-gufo-extension.build/extensions/build/privacy_filter/build
+216: Test timeout computed to be: 1500
+216: decoding goldens: 10 viterbi, 60 labels_to_spans
+216: gemm worst relative error 2.13e-07
+216: rope inv_freq rel err 1.34e-07, cos/sin abs err 9.23e-08
+216: banded sink attention max abs error 4.39e-06
+216: privacy_filter.unit: all checks passed
