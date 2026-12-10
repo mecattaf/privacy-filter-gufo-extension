@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "name": "privacy_filter",
+  "description": "OpenAI Privacy Filter (openai/privacy-filter): PII and secret span detection and redaction as a decision provider; FP32 on the CPU, reproducing the reference runtime",
+  "homepage": "https://github.com/mecattaf/privacy-filter-gufo-extension",
+  "license": "Apache-2.0",
+  "maintainers": [
+    "@mecattaf"
+  ],
+  "source": "https://github.com/mecattaf/privacy-filter-gufo-extension",
+  "releases": [
+    {
+      "version": "0.1.0",
+      "revision": "dd8f4857af2611e8edab4cae99e6063586395d8e",
+      "digest": "sha256:1a5bfcb265d9f9bf8edd73d84b0129cb555294eb0712dcaf36210eae16c996bb",
+      "api_version": ">= 0.3.67",
+      "platforms": [
+        "linux"
+      ],
+      "notes": "DRAFT, not submitted; revision and digest name an evaluation commit and must be re-pinned to the release commit. Decision provider privacy-filter for openai/privacy-filter@7ffa9a04 (original BF16 safetensors), CPU backend in FP32, no GPU or NPU required. Matches opf @ f7f00ca7 in FP32 on the frozen evaluation (docs/QUALITY.md). Built and served with Gufo 0.41.0 (API 0.3.76) on Linux x86-64. The tokenizer bridge builds with Cargo --frozen after cargo fetch --locked. A redaction aid, not an anonymisation guarantee; output is opf's span schema, not moderation-shaped."
+    }
+  ]
+}

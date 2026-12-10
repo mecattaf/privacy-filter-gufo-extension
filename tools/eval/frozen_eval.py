@@ -74,10 +74,14 @@ def read_jsonl(path: Path) -> list[dict]:
 
 
 def write_jsonl(path: Path, rows: list[dict]) -> None:
+    # Written beside the target and renamed, so that a concurrent reader
+    # never sees a partial file.
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as f:
+    tmp = path.with_name(path.name + ".part")
+    with tmp.open("w", encoding="utf-8") as f:
         for row in rows:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    os.replace(tmp, path)
 
 
 def set_hash(rows: list[dict]) -> str:
@@ -139,6 +143,17 @@ def cmd_expand(args) -> int:
             entry["row_sha256"] = {r["id"]: sha256_bytes(r["text"].encode()) for r in rows}
         summary[name] = entry
     write_jsonl(data / "cases" / "tokenizer.jsonl", tokenizer_rows)
+    # Derived input for router statistics only (no gate): SPY rows joined in
+    # order until each text has at least 4,096 tokens, so that full CPU
+    # windows of natural text exist (no frozen row reaches 4,096 tokens).
+    packed, current = [], []
+    for r in sets["spy"]:
+        current.append(r["text"])
+        text = "\n\n".join(current)
+        if len(enc.encode(text, allowed_special="all")) >= 4096:
+            packed.append({"id": f"spy-packed-{len(packed)}", "text": text, "gold": []})
+            current = []
+    write_jsonl(data / "cases" / "spy-packed.jsonl", packed)
     summary["tokenizer"] = {"rows": len(tokenizer_rows), "set_sha256": set_hash(tokenizer_rows),
                             "tokens": sum(len(enc.encode(r["text"], allowed_special="all")) for r in tokenizer_rows)}
 
@@ -514,7 +529,7 @@ def main() -> int:
     p = sub.add_parser("extension", parents=[common])
     p.add_argument("--binary", type=Path, required=True, help="privacy_filter_eval")
     p.add_argument("--model", type=Path, required=True)
-    p.add_argument("--set", choices=(*SETS, "tokenizer"), required=True)
+    p.add_argument("--set", choices=(*SETS, "tokenizer", "spy-packed"), required=True)
     p.add_argument("--backend", default="cpu")
     p.add_argument("--number-format", default="fp32")
     p.add_argument("--threads", type=int, default=16)

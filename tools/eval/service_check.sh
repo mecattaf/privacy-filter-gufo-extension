@@ -13,6 +13,7 @@
 # CASES_JSONL: the frozen fixtures and adversarial cases (frozen_eval.py
 # expand); the first eight non-empty short texts are used. Run with
 # GUFO_EXTENSIONS_DIR naming the store the module is installed in.
+# REPORT_ONLY=1 recomputes service-report.json from a finished OUT_DIR.
 set -euo pipefail
 gufo=$1
 model=$2
@@ -22,6 +23,7 @@ port=${5:-18943}
 mkdir -p "$out"
 py=${PYTHON:-python3}
 
+if [ "${REPORT_ONLY:-0}" != 1 ]; then
 # Requests: eight short texts, and one long text built from varied PII prose.
 "$py" -I - "$cases" "$out" <<'PY'
 import json, sys
@@ -78,6 +80,7 @@ echo "after-concurrent $(rss)" | tee -a "$out/status.txt"
 echo "long $(post "$out/req-long.json" "$out/long.json")" | tee -a "$out/status.txt"
 echo "after-long $(rss)" | tee -a "$out/status.txt"
 kill -0 "$pid" && echo "server-alive=1" | tee -a "$out/status.txt"
+fi  # REPORT_ONLY=1 recomputes the report from a finished run
 
 "$py" -I - "$out" <<'PY'
 import json, sys
@@ -85,13 +88,13 @@ from pathlib import Path
 out = Path(sys.argv[1])
 status = (out / "status.txt").read_text()
 same, total, codes = 0, 0, []
-for round in (1, 2, 3):
+for r in (1, 2, 3):
     for i in range(8):
         total += 1
-        code = (out / f"con-{round}-{i}.status").read_text().split()[0]
+        code = (out / f"con-{r}-{i}.status").read_text().split()[0]
         codes.append(code)
         a = json.loads((out / f"seq-{i}.json").read_text())
-        b = json.loads((out / f"con-{round}-{i}.json").read_text())
+        b = json.loads((out / f"con-{r}-{i}.json").read_text())
         same += code == "200" and a == b
 long = json.loads((out / "long.json").read_text())
 hwm_kb = max(int(l.split("VmHWM:=")[1].split("kB")[0]) for l in status.splitlines() if "VmHWM:=" in l)
