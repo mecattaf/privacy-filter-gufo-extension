@@ -4,6 +4,7 @@
 // mecattaf/pplx-decider-gufo-extension src/provider.cpp (Apache-2.0).
 #include <algorithm>
 #include <gufo/ext/decision.hpp>
+#include <gufo/ext/experimental/npu.hpp>
 #include <gufo/ext/generated/privacy_filter_constants.hpp>
 #include <gufo/ext/options.hpp>
 #include <gufo/ext/registry.hpp>
@@ -21,6 +22,20 @@ namespace privacy_filter {
 namespace {
 
 constexpr std::size_t kDefaultWindow = 4096;
+// The NPU number format, chosen from the emulated frozen evaluation
+// (docs/QUALITY.md section 6).
+constexpr const char* kDefaultNpuFormat = "bfp16";
+
+NpuNumberFormat ParseNpuFormat(const std::string& name) {
+  if (name == "bfp16")
+    return NpuNumberFormat::kBfp16;
+  if (name == "q8x2")
+    return NpuNumberFormat::kQ8x2;
+  if (name == "q8")
+    return NpuNumberFormat::kQ8;
+  throw std::invalid_argument(
+      "--privacy-filter-npu-format must be bfp16, q8x2 or q8");
+}
 
 class Runner final : public gufo::ext::DecisionRunner {
 public:
@@ -50,16 +65,38 @@ public:
         throw std::invalid_argument("--privacy-filter-threads must be 1..256");
       cpu.threads = static_cast<std::size_t>(*value);
     }
+    if (const auto* npu = FindOption<bool>(parsed, "--npu"); npu && *npu) {
+      if (backend != "cpu" && backend != "npu")
+        throw std::invalid_argument("--npu conflicts with --privacy-filter-backend " +
+                                    backend);
+      backend = "npu";
+    }
+    std::string format = kDefaultNpuFormat;
+    if (const auto* value =
+            FindOption<std::string>(parsed, "--privacy-filter-npu-format"))
+      format = *value;
+    const NpuNumberFormat npu_format = ParseNpuFormat(format);
     if (tokenizer_.vocab_size() > files_.config().vocab)
       throw std::invalid_argument(
           "privacy-filter tokenizer is larger than the embedding table");
-    if (backend == "cpu")
+    if (backend == "cpu") {
       backend_ = CreateCpuBackend(files_, cpu);
-    else if (backend == "npu")
-      throw std::invalid_argument(
-          "the privacy-filter NPU backend is not in this build");
-    else
-      throw std::invalid_argument("--privacy-filter-backend must be cpu");
+    } else if (backend == "npu") {
+      NpuBackendOptions npu;
+      npu.threads = cpu.threads;
+      npu.max_window = window;
+      npu.format = npu_format;
+      npu.device = true;
+      // The NPU path exists only where the kernel driver exposes an XDNA
+      // node (sysfs only: nothing is opened to find out).
+      if (gufo::npu::ProbeDevices().empty())
+        throw std::invalid_argument(
+            "--npu: no AMD XDNA NPU on this machine (no amdxdna node under "
+            "/sys/class/accel); run without --npu to use the CPU backend");
+      backend_ = CreateNpuBackend(files_, npu);
+    } else {
+      throw std::invalid_argument("--privacy-filter-backend must be cpu or npu");
+    }
     redactor_ = std::make_unique<Redactor>(
         labels_,
         ReadViterbiCalibration(files_.directory() / "viterbi_calibration.json"),

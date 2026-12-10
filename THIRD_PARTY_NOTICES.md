@@ -7,7 +7,11 @@ Apache-2.0 (model card front matter `license: apache-2.0`); Gufo downloads it
 at that revision.
 
 Code ported from OpenAI Privacy Filter (opf, Apache-2.0) and adapted from two
-Apache-2.0 Gufo extensions is listed in `NOTICE` and `UPSTREAM.md`.
+Apache-2.0 Gufo extensions is listed in `NOTICE` and `UPSTREAM.md`. The NPU
+backend adapts code from `gufo-org/lfm3-gufo-extension` (MIT, `cd7b8514`)
+and follows Gufo's NPU host code (MIT, v0.41.0); the MIT notice is
+reproduced in `NOTICE`. `tests/fixtures/model-header.json` is the model's
+safetensors header (no weights; Apache-2.0 like the model).
 `tests/fixtures/reference-cases.jsonl` includes opf's five synthetic example
 texts (Apache-2.0).
 

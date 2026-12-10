@@ -5,8 +5,9 @@
 //
 //   privacy_filter_eval --model DIR --cases FILE.jsonl --out OUT.jsonl
 //       [--log-probs OUT.f32] [--router-stats OUT.json]
-//       [--router-choices OUT.jsonl] [--tokenize-only]
-//       [--backend cpu] [--number-format fp32] [--threads N] [--window N]
+//       [--router-choices OUT.jsonl] [--plan-stats OUT.json] [--tokenize-only]
+//       [--backend cpu|npu-emulated] [--number-format fp32|q8|q8x2|bfp16]
+//       [--threads N] [--window N]
 //
 // Every input line is {"id": ..., "text": ...}. Each output line has id,
 // tokens, ids, labels (Viterbi), result (the Redact JSON), lp_offset (float
@@ -18,9 +19,15 @@
 // token in every layer and window ({"id", "windows": [[layer][T*k]]}), for
 // locating router flips against another implementation.
 //
-// Backends and number formats: this build has cpu/fp32 only. The switch
-// exists so that an emulated NPU number format or the NPU backend can be
-// plugged in here and compared with the same harness.
+// --plan-stats replays every window's measured expert row counts through the
+// NPU plan arithmetic (npu_plan.hpp): Runs, dispatches and padded rows per
+// window for BfpGemm and Q8Gemm, grouped and one Run per expert product,
+// aggregated by window length.
+//
+// Backends and number formats: cpu/fp32 (the CPU backend) and npu-emulated
+// with fp32, q8, q8x2 or bfp16 (the NPU backend's host path over the CPU
+// emulation of that format; no device is opened). The NPU device itself is
+// not selectable here.
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -28,6 +35,7 @@
 #include <fstream>
 #include <gufo/ext/json.hpp>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -38,6 +46,7 @@
 #include "privacy_filter/backend.hpp"
 #include "privacy_filter/decoding.hpp"
 #include "privacy_filter/model_files.hpp"
+#include "privacy_filter/npu_plan.hpp"
 #include "privacy_filter/redactor.hpp"
 #include "privacy_filter/tokenizer.hpp"
 
@@ -53,9 +62,34 @@ std::unique_ptr<pf::Backend> MakeBackend(const std::string& backend,
                                          std::size_t window) {
   if (backend == "cpu" && format == "fp32")
     return pf::CreateCpuBackend(files, {.threads = threads, .max_window = window});
+  if (backend == "npu-emulated") {
+    const auto parsed = pf::npu::ParseFormat(format);
+    if (!parsed)
+      throw std::invalid_argument("unknown number format '" + format + "'");
+    pf::NpuBackendOptions options;
+    options.threads = threads;
+    options.max_window = window;
+    options.device = false;
+    switch (*parsed) {
+      case pf::npu::Format::kFp32:
+        options.format = pf::NpuNumberFormat::kFp32;
+        break;
+      case pf::npu::Format::kQ8:
+        options.format = pf::NpuNumberFormat::kQ8;
+        break;
+      case pf::npu::Format::kQ8x2:
+        options.format = pf::NpuNumberFormat::kQ8x2;
+        break;
+      case pf::npu::Format::kBfp16:
+        options.format = pf::NpuNumberFormat::kBfp16;
+        break;
+    }
+    return pf::CreateNpuBackend(files, options);
+  }
   throw std::invalid_argument("backend '" + backend + "' with number format '" +
                               format +
-                              "' is not in this build (cpu/fp32 only)");
+                              "' is not in this build (cpu/fp32, npu-emulated/"
+                              "{fp32,q8,q8x2,bfp16})");
 }
 
 // Counts rows (token, slot pairs) per expert per layer for every window.
@@ -156,6 +190,78 @@ public:
     return out;
   }
 
+  // Every window's row counts through the NPU plan arithmetic, summed by
+  // window length. The BfpGemm mode tracker persists across windows, as the
+  // program's does across Runs.
+  Value PlanStats(const pf::npu::ModelShapes& shapes) const {
+    struct Variant {
+      const char* name;
+      pf::npu::Format format;
+      pf::npu::Program program;
+      bool grouped;
+      pf::npu::BfpModeTracker tracker;
+    };
+    std::vector<Variant> variants{
+        {"bfp16_grouped", pf::npu::Format::kBfp16, pf::npu::Program::kBfp, true, {}},
+        {"bfp16_per_expert", pf::npu::Format::kBfp16, pf::npu::Program::kBfp, false, {}},
+        {"q8_grouped", pf::npu::Format::kQ8, pf::npu::Program::kQ8, true, {}},
+        {"q8_per_expert", pf::npu::Format::kQ8, pf::npu::Program::kQ8, false, {}},
+        {"q8x2_grouped", pf::npu::Format::kQ8x2, pf::npu::Program::kQ8, true, {}},
+        {"q8x2_per_expert", pf::npu::Format::kQ8x2, pf::npu::Program::kQ8, false, {}}};
+    struct Sum {
+      std::size_t windows = 0, tokens = 0;
+      std::vector<pf::npu::ForwardPlan> plans;
+    };
+    std::map<std::size_t, Sum> by_length;
+    for (const auto& w : windows_) {
+      Sum& sum = by_length[w.tokens];
+      if (sum.plans.empty())
+        sum.plans.resize(variants.size());
+      ++sum.windows;
+      sum.tokens += w.tokens;
+      for (std::size_t v = 0; v < variants.size(); ++v) {
+        const auto p = pf::npu::PlanForward(shapes, variants[v].format,
+                                            variants[v].program, w.tokens, w.counts,
+                                            variants[v].grouped, &variants[v].tracker);
+        auto& t = sum.plans[v];
+        t.runs += p.runs;
+        t.dispatches += p.dispatches;
+        t.jobs += p.jobs;
+        t.tiles += p.tiles;
+        t.computed_rows += p.computed_rows;
+        t.useful_rows += p.useful_rows;
+        t.calls += p.calls;
+        t.max_calls_per_dispatch = std::max(t.max_calls_per_dispatch, p.max_calls_per_dispatch);
+        t.expert_runs += p.expert_runs;
+        t.expert_dispatches += p.expert_dispatches;
+        t.program_switches += p.program_switches;
+      }
+    }
+    Value out = Value::array();
+    for (const auto& [length, sum] : by_length) {
+      Value item = Value::object();
+      item["window_tokens"] = length;
+      item["windows"] = sum.windows;
+      Value plans = Value::object();
+      for (std::size_t v = 0; v < variants.size(); ++v) {
+        Value p = pf::npu::ToJson(sum.plans[v]);
+        const double n = static_cast<double>(sum.windows);
+        p["runs_per_window"] = sum.plans[v].runs / n;
+        p["dispatches_per_window"] = sum.plans[v].dispatches / n;
+        p["expert_dispatches_per_window"] = sum.plans[v].expert_dispatches / n;
+        p["row_efficiency"] =
+            sum.plans[v].computed_rows
+                ? static_cast<double>(sum.plans[v].useful_rows) /
+                      static_cast<double>(sum.plans[v].computed_rows)
+                : 0.0;
+        plans[variants[v].name] = std::move(p);
+      }
+      item["plans"] = std::move(plans);
+      out.push_back(std::move(item));
+    }
+    return out;
+  }
+
 private:
   struct Window {
     std::size_t tokens = 0;
@@ -206,7 +312,7 @@ Value IntArray(const std::vector<std::int32_t>& v) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string model, cases, out_path, lp_path, router_path, choices_path;
+  std::string model, cases, out_path, lp_path, router_path, choices_path, plan_path;
   std::string backend_name = "cpu", format = "fp32";
   std::size_t threads = 0, window = 4096;
   bool tokenize_only = false;
@@ -225,6 +331,7 @@ int main(int argc, char** argv) {
     else if (arg == "--log-probs") lp_path = next();
     else if (arg == "--router-stats") router_path = next();
     else if (arg == "--router-choices") choices_path = next();
+    else if (arg == "--plan-stats") plan_path = next();
     else if (arg == "--backend") backend_name = next();
     else if (arg == "--number-format") format = next();
     else if (arg == "--threads") threads = std::stoul(next());
@@ -344,6 +451,16 @@ int main(int argc, char** argv) {
       stats["number_format"] = format;
       stats["window"] = window;
       std::ofstream(router_path) << stats.dump() << "\n";
+    }
+    if (!plan_path.empty()) {
+      const auto shapes = pf::npu::ShapesFromHeader(gufo::json::parse(
+          pf::npu::ReadSafetensorsHeader(files.directory() / "model.safetensors")));
+      Value plan = Value::object();
+      plan["backend"] = backend_name;
+      plan["number_format"] = format;
+      plan["window"] = window;
+      plan["by_window_length"] = backend.PlanStats(shapes);
+      std::ofstream(plan_path) << plan.dump() << "\n";
     }
   } catch (const std::exception& e) {
     std::fprintf(stderr, "error: %s\n", e.what());

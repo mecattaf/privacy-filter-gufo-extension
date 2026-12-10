@@ -2,7 +2,10 @@
 
 | Part | Origin | Revision | Licence | How it is used |
 | --- | --- | --- | --- | --- |
-| Public extension API | Gufo `gufo-org/gufo` | v0.41.0, `06aea4c2a05a199eb053e10a14ec6ee4b858673f` (API 0.3.76) | Apache-2.0 | Only `<gufo/ext/...>` headers; `extension.json` declares `api_version`. |
+| Public extension API | Gufo `gufo-org/gufo` | v0.41.0, `06aea4c2a05a199eb053e10a14ec6ee4b858673f` (API 0.3.76) | MIT | Only `<gufo/ext/...>` headers; `extension.json` declares `api_version`. The NPU backend uses the experimental `<gufo/ext/experimental/npu.hpp>` (BfpGemm, Q8Gemm, ProbeDevices, FindDesign, host::EncodeBfp16Blocks). |
+| NPU number formats and dispatch planning | Gufo `gufo-org/gufo` `src/platform/npu/{bfp_gemm.cpp, q8_gemm.cpp, host_ops.cpp}`, `src/platform/npu/kernels/{bfpgemm, q8gemm}` | v0.41.0, `06aea4c2` | MIT | Read, not copied: `npu_formats.cpp` emulates the products these programs compute and `npu_plan.cpp` replicates their arena layout and Run planning; each rule cites its file and line. |
+| NPU device handling, Q8 two-plane quantization | `gufo-org/lfm3-gufo-extension` `npu/dense.cpp`, `npu/d1.cpp`, `npu/runtime.cpp` | `cd7b8514bfced4d125a32dc990d6e0df71eaa9da` (registry-reviewed; identical to `53d92491` for these files) | MIT | Adapted: `QuantizeQ8Block` (its `Quantize32`), the two-plane upload and x repetition (`npu_formats.cpp`, `gemm_device.cpp`), opening the device and the programs (`gemm_device.cpp`). |
+| NPU batching pattern | Gufo `src/models/embedding_gemma2/npu/encoder_npu.cpp` | v0.41.0, `06aea4c2` | MIT | Studied: every row of one product in one Run (`npu_backend.cpp`). No code copied. |
 | Model semantics, decoding, span and output schema | OpenAI Privacy Filter (`opf`), github.com/openai/privacy-filter | `f7f00ca7fb869683eb732c010299d901457f19c3` | Apache-2.0 | Ported to C++ (see below); also the numerical reference (`tools/reference/capture_reference.py` checks the SHA-256 of every opf file it imports). |
 | HF tensor layout | transformers `convert_openai_privacy_filter_weights_to_hf.py` | `7187177f` | Apache-2.0 | Read only: q/k/v split, sinks multiplied by ln 2, `score.bias` added as zeros. The loader reads the HF layout the model repo ships at its root. |
 | Model files | Hugging Face `openai/privacy-filter` | `7ffa9a043d54d1be65afb281eddf0ffbe629385b` | Apache-2.0 | Not copied; pinned in `extension.json` and `models.lock.json`. `tests/fixtures/config.json` and `viterbi_calibration.json` are byte copies (SHA-256 in `models.lock.json`). |
@@ -17,7 +20,7 @@
 | `cpu_kernels.cpp` `BuildRope`, `ApplyRope` | `opf/_model/model.py` `RotaryEmbedding` (YaRN concentration and inverse frequencies, interleaved pairs) |
 | `cpu_kernels.cpp` `BandedSinkAttention` | `model.py` banded `sdpa` with per-head sinks (natural-log sinks in the HF layout) |
 | `cpu_kernels.cpp` `TopKSoftmax`, `ClampedSwiglu` | `model.py` `MLPBlock.forward`, `swiglu` |
-| `cpu_backend.cpp` | `model.py` `Transformer`, `TransformerBlock`, `AttentionBlock`, `MLPBlock` |
+| `cpu_backend.cpp`, `npu_backend.cpp` | `model.py` `Transformer`, `TransformerBlock`, `AttentionBlock`, `MLPBlock` |
 | `decoding.cpp` `ViterbiDecoder` | `opf/_core/decoding.py` `ViterbiCRFDecoder` |
 | `decoding.cpp` `LabelsToSpans`, `TokenCharRanges`, `TrimWhitespace`, `DiscardOverlappingByLabel` | `opf/_core/spans.py`, `opf/_core/sequence_labeling.py` |
 | `redactor.cpp` | `opf/_core/runtime.py` `predict_text`, `opf/_api.py` `redact` output |

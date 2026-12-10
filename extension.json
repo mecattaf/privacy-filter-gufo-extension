@@ -26,6 +26,18 @@
   ],
   "options": [
     {
+      "name": "--npu",
+      "type": "boolean",
+      "commands": [
+        "decide",
+        "serve decision"
+      ],
+      "providers": [
+        "privacy-filter"
+      ],
+      "help": "Run the privacy filter's projections and expert products on the XDNA NPU (fails when the machine has none; see docs/HARDWARE.md)"
+    },
+    {
       "name": "--privacy-filter-backend",
       "type": "string",
       "commands": [
@@ -35,7 +47,7 @@
       "providers": [
         "privacy-filter"
       ],
-      "help": "compute backend: cpu (default; FP32 reference). npu is reserved for the AMD XDNA backend"
+      "help": "compute backend: cpu (default; FP32 reference) or npu (the AMD XDNA NPU through Gufo's BfpGemm/Q8Gemm programs; the same as --npu)"
     },
     {
       "name": "--privacy-filter-threads",
@@ -60,6 +72,18 @@
         "privacy-filter"
       ],
       "help": "tokens per forward window (default 4096, the reference runtime's CPU window)"
+    },
+    {
+      "name": "--privacy-filter-npu-format",
+      "type": "string",
+      "commands": [
+        "decide",
+        "serve decision"
+      ],
+      "providers": [
+        "privacy-filter"
+      ],
+      "help": "NPU weight format: bfp16 (default; BfpGemm), q8x2 or q8 (Q8Gemm); see docs/QUALITY.md section 6"
     }
   ],
   "models": [
@@ -115,6 +139,20 @@
       ],
       "role": "test"
     },
+    "privacy_filter_npu_unit_test": {
+      "requires": [
+        "linux",
+        "testing"
+      ],
+      "role": "test"
+    },
+    "privacy_filter_npu_forward_test": {
+      "requires": [
+        "linux",
+        "testing"
+      ],
+      "role": "test"
+    },
     "privacy_filter_probe": {
       "requires": [
         "linux",
@@ -142,6 +180,14 @@
     {
       "target": "privacy_filter_forward_test",
       "ctest": "privacy_filter\\.forward"
+    },
+    {
+      "target": "privacy_filter_npu_unit_test",
+      "ctest": "privacy_filter\\.npu_unit"
+    },
+    {
+      "target": "privacy_filter_npu_forward_test",
+      "ctest": "privacy_filter\\.npu_forward"
     }
   ],
   "test_labels": [

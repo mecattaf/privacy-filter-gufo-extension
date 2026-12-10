@@ -14,6 +14,10 @@ Subcommands (run in the CPU reference env; see docs/EVALUATION.md):
              with a named backend and number format.
   compare    Apply the gates of docs/EVALUATION.md to a reference run and an
              extension run; write a JSON report.
+  formats    Compare extension runs of emulated NPU number formats with the
+             FP32 extension run (docs/QUALITY.md section 6): span exact match,
+             span recall against the gold spans of the public sets and its
+             change, fixture spans; the proposed gate.
 
 Outputs of `reference` and `extension` share one layout, so any backend or
 number format (for example an NPU-format emulation) is compared the same way:
@@ -303,6 +307,8 @@ def cmd_extension(args) -> int:
         argv += ["--tokenize-only"]
     else:
         argv += ["--router-stats", f"{stem}.router.json"]
+        if args.plan_stats:
+            argv += ["--plan-stats", f"{stem}.plan.json"]
     t0 = time.time()
     subprocess.run(argv, check=True)
     receipt = {"kind": "extension", "backend": args.backend, "number_format": args.number_format,
@@ -516,6 +522,107 @@ def cmd_compare(args) -> int:
     return 0
 
 
+FORMAT_RECALL_GATE_POINTS = 0.5  # largest recall drop on a public set
+
+
+def cmd_formats(args) -> int:
+    """Each emulated number format against the FP32 extension run.
+
+    Per set: log-probability difference and argmax agreement, Viterbi label
+    mismatch rows, span exact match (spans of both runs: matched / (base +
+    format-only)) and changed rows. On the public sets (pii300k, spy): span
+    recall and precision against the gold spans (opf's span metric, typed,
+    gold as given; untyped and merged-adjacent variants reported) and the
+    recall change in points. Gate (proposed in the work package): recall drop
+    <= 0.5 point on each public set and no span change on the five fixtures.
+    """
+    import numpy as np
+    enc = tiktoken_encoding(args.tiktoken_cache)
+    report = {"base": str(args.base), "formats": {}, "gate": {
+        "recall_drop_points_max": FORMAT_RECALL_GATE_POINTS,
+        "fixture_span_changes_max": 0,
+        "recall_metric": "typed, gold as given (opf/_eval/metrics.py)"}}
+    base = {name: load_run(args.base, name) for name in SETS}
+    cases = {name: read_jsonl(args.data / "cases" / f"{name}.jsonl") for name in SETS}
+    base_scores = {}
+    for name in ("pii300k", "spy"):
+        base_scores[name] = {
+            f"{'typed' if typed else 'untyped'}.{'merged_adjacent_gold' if merge else 'gold_as_given'}":
+            span_f1(cases[name], base[name], args.opf_source, args.checkpoint, enc, merge, typed)
+            for merge in (False, True) for typed in (True, False)}
+    report["base_scores"] = base_scores
+    for item in args.run:
+        fmt, path = item.split("=", 1)
+        run = Path(path)
+        out = {"run": str(run), "sets": {}}
+        gate_ok = True
+        complete = True
+        for name in SETS:
+            ext = load_run(run, name)
+            s = {"rows": len(cases[name]), "rows_compared": 0, "tokens": 0, "max_abs_log_prob": 0.0,
+                 "argmax_differences": 0, "viterbi_label_mismatch_rows": 0, "base_spans": 0,
+                 "matched_spans": 0, "format_only_spans": 0, "span_changed_rows": 0,
+                 "redacted_text_changed_rows": 0}
+            for case in cases[name]:
+                b, e = base[name].get(case["id"]), ext.get(case["id"])
+                if b is None or e is None:
+                    continue
+                s["rows_compared"] += 1
+                s["tokens"] += b["tokens"]
+                if b["tokens"] and e.get("tokens") == b["tokens"]:
+                    s["max_abs_log_prob"] = max(s["max_abs_log_prob"], float(
+                        np.abs(b["lp"].astype(np.float64) - e["lp"]).max()))
+                    s["argmax_differences"] += int((b["lp"].argmax(-1) != e["lp"].argmax(-1)).sum())
+                s["viterbi_label_mismatch_rows"] += b["labels"] != e["labels"]
+                bk, ek = span_keys(b["result"]), span_keys(e["result"])
+                s["base_spans"] += len(bk)
+                remaining = list(ek)
+                for key in bk:
+                    if key in remaining:
+                        remaining.remove(key)
+                        s["matched_spans"] += 1
+                s["format_only_spans"] += len(remaining)
+                s["span_changed_rows"] += bk != ek
+                s["redacted_text_changed_rows"] += (
+                    b["result"]["redacted_text"] != e["result"]["redacted_text"])
+            complete = complete and s["rows_compared"] == s["rows"]
+            total = s["base_spans"] + s["format_only_spans"]
+            s["span_exact_match"] = s["matched_spans"] / total if total else 1.0
+            s["argmax_agreement"] = 1 - s["argmax_differences"] / s["tokens"] if s["tokens"] else 1.0
+            if name in ("pii300k", "spy"):
+                scores = {
+                    f"{'typed' if typed else 'untyped'}.{'merged_adjacent_gold' if merge else 'gold_as_given'}":
+                    span_f1(cases[name], ext, args.opf_source, args.checkpoint, enc, merge, typed)
+                    for merge in (False, True) for typed in (True, False)}
+                s["scores"] = scores
+                s["recall_change_points"] = {
+                    k: 100 * (scores[k]["recall"] - base_scores[name][k]["recall"]) for k in scores}
+                s["precision_change_points"] = {
+                    k: 100 * (scores[k]["precision"] - base_scores[name][k]["precision"]) for k in scores}
+                drop = -s["recall_change_points"]["typed.gold_as_given"]
+                s["gate_recall_drop_ok"] = drop <= FORMAT_RECALL_GATE_POINTS
+                gate_ok = gate_ok and s["gate_recall_drop_ok"]
+            if name == "fixtures":
+                s["gate_fixture_spans_ok"] = s["span_changed_rows"] == 0
+                gate_ok = gate_ok and s["gate_fixture_spans_ok"]
+            out["sets"][name] = s
+        bc = [out["sets"][k] for k in ("pii300k", "spy")]
+        bc_total = sum(x["base_spans"] + x["format_only_spans"] for x in bc)
+        out["span_exact_match_b_c"] = sum(x["matched_spans"] for x in bc) / bc_total if bc_total else 1.0
+        out["complete"] = complete
+        out["gate_pass"] = gate_ok if complete else None
+        report["formats"][fmt] = out
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=1, ensure_ascii=False))
+    summary = {f: {"gate_pass": v["gate_pass"], "span_exact_match_b_c": v["span_exact_match_b_c"],
+                   "recall_change_points": {k: v["sets"][k]["recall_change_points"]["typed.gold_as_given"]
+                                            for k in ("pii300k", "spy")},
+                   "fixture_span_changed_rows": v["sets"]["fixtures"]["span_changed_rows"]}
+               for f, v in report["formats"].items()}
+    print(json.dumps(summary, indent=1))
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -546,6 +653,8 @@ def main() -> int:
     p.add_argument("--number-format", default="fp32")
     p.add_argument("--threads", type=int, default=16)
     p.add_argument("--window", type=int, default=4096)
+    p.add_argument("--plan-stats", action="store_true",
+                   help="also write <set>.00000.plan.json (NPU plan arithmetic per window)")
     p.add_argument("--out", type=Path, required=True)
     p.set_defaults(func=cmd_extension)
 
@@ -555,6 +664,14 @@ def main() -> int:
     p.add_argument("--checkpoint", type=Path, required=True, help="for the label space")
     p.add_argument("--out", type=Path, required=True)
     p.set_defaults(func=cmd_compare)
+
+    p = sub.add_parser("formats", parents=[common])
+    p.add_argument("--base", type=Path, required=True, help="the FP32 extension run")
+    p.add_argument("--run", action="append", required=True, metavar="FORMAT=DIR",
+                   help="an emulated-format extension run (repeatable)")
+    p.add_argument("--checkpoint", type=Path, required=True, help="for the label space")
+    p.add_argument("--out", type=Path, required=True)
+    p.set_defaults(func=cmd_formats)
 
     args = parser.parse_args()
     return args.func(args)

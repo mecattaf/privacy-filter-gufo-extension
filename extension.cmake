@@ -1,7 +1,11 @@
 # OpenAI Privacy Filter (openai/privacy-filter) as a Gufo decision provider.
 # One host library: the CPU backend needs no GPU, so the provider is available
-# in every build. The NPU backend (wave 2) will be a second source set behind
-# the same Backend interface.
+# in every build. The NPU backend (npu_backend.cpp) runs the same host path
+# with its matrix products on a Gemm: Gufo's NPU programs through
+# <gufo/ext/experimental/npu.hpp> (gemm_device.cpp; the device is opened only
+# with --npu on a machine whose kernel exposes an XDNA NPU) or a CPU emulation
+# of their number formats (gemm_emulated.cpp). Gufo's NPU host library is
+# part of every Linux gufo build (gufo_ext_core), so no build option guards it.
 
 set(_privacy_filter_sources
   src/privacy_filter/provider.cpp
@@ -11,7 +15,12 @@ set(_privacy_filter_sources
   src/privacy_filter/cpu_kernels.cpp
   src/privacy_filter/thread_pool.cpp
   src/privacy_filter/decoding.cpp
-  src/privacy_filter/redactor.cpp)
+  src/privacy_filter/redactor.cpp
+  src/privacy_filter/npu_formats.cpp
+  src/privacy_filter/npu_plan.cpp
+  src/privacy_filter/gemm_emulated.cpp
+  src/privacy_filter/gemm_device.cpp
+  src/privacy_filter/npu_backend.cpp)
 # Everything but registration, for test programs.
 set(_privacy_filter_library_sources ${_privacy_filter_sources})
 list(REMOVE_ITEM _privacy_filter_library_sources src/privacy_filter/provider.cpp)
@@ -45,6 +54,22 @@ gufo_extension_target(
   LINK_LIBRARIES gufo_ext_runtime gufo_ext_core
 )
 
+# NPU number formats and plan arithmetic, without the model.
+gufo_extension_target(
+  NAME privacy_filter_npu_unit_test
+  SOURCES tests/npu_unit_test.cpp
+    src/privacy_filter/npu_formats.cpp
+    src/privacy_filter/npu_plan.cpp
+  LINK_LIBRARIES gufo_ext_runtime gufo_ext_core
+)
+
+# The NPU host path over the emulated formats against the CPU backend.
+gufo_extension_target(
+  NAME privacy_filter_npu_forward_test
+  SOURCES tests/npu_forward_test.cpp ${_privacy_filter_library_sources}
+  LINK_LIBRARIES gufo_ext_runtime gufo_ext_core
+)
+
 gufo_extension_target(
   NAME privacy_filter_probe
   SOURCES tools/probe.cpp ${_privacy_filter_library_sources}
@@ -62,7 +87,8 @@ gufo_extension_target(
 # no fused multiply-add contraction anywhere in this extension's code.
 foreach(_privacy_filter_target IN ITEMS gufo_privacy_filter
         privacy_filter_unit_test privacy_filter_tokenizer_test
-        privacy_filter_forward_test privacy_filter_probe privacy_filter_eval)
+        privacy_filter_forward_test privacy_filter_npu_unit_test
+        privacy_filter_npu_forward_test privacy_filter_probe privacy_filter_eval)
   if(TARGET ${_privacy_filter_target})
     target_include_directories(${_privacy_filter_target} PRIVATE
       "${GUFO_EXTENSION_BUILD_ROOT}/src")
@@ -74,7 +100,7 @@ endforeach()
 set(_privacy_filter_tokenizer_users "")
 foreach(_privacy_filter_target IN ITEMS gufo_privacy_filter
         privacy_filter_tokenizer_test privacy_filter_forward_test
-        privacy_filter_probe privacy_filter_eval)
+        privacy_filter_npu_forward_test privacy_filter_probe privacy_filter_eval)
   if(TARGET ${_privacy_filter_target})
     list(APPEND _privacy_filter_tokenizer_users ${_privacy_filter_target})
   endif()
@@ -112,6 +138,21 @@ if(TARGET privacy_filter_forward_test)
     "${GUFO_EXTENSION_BUILD_ROOT}/tests/fixtures/reference")
   set_tests_properties(privacy_filter.forward PROPERTIES
     LABELS "privacy_filter;cpu;forward;external-model;slow"
+    SKIP_RETURN_CODE 77 TIMEOUT 3600)
+endif()
+# The NPU tests run on the CPU only (emulation and plan arithmetic): they
+# carry the cpu label, never npu, and open no device.
+if(TARGET privacy_filter_npu_unit_test)
+  add_test(NAME privacy_filter.npu_unit COMMAND privacy_filter_npu_unit_test
+    "${GUFO_EXTENSION_BUILD_ROOT}/tests/fixtures")
+  set_tests_properties(privacy_filter.npu_unit PROPERTIES
+    LABELS "privacy_filter;cpu;unit;plan")
+endif()
+if(TARGET privacy_filter_npu_forward_test)
+  add_test(NAME privacy_filter.npu_forward COMMAND privacy_filter_npu_forward_test
+    "${GUFO_EXTENSION_BUILD_ROOT}/tests/fixtures/reference")
+  set_tests_properties(privacy_filter.npu_forward PROPERTIES
+    LABELS "privacy_filter;cpu;forward;emulation;external-model;slow"
     SKIP_RETURN_CODE 77 TIMEOUT 3600)
 endif()
 

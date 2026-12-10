@@ -61,4 +61,20 @@ struct CpuBackendOptions {
 std::unique_ptr<Backend> CreateCpuBackend(const ModelFiles& model,
                                           const CpuBackendOptions& options);
 
+// The NPU backend (npu_backend.cpp): q/k/v, o and the grouped expert
+// products on a Gemm (gemm.hpp), everything else on the host with the CPU
+// backend's FP32 kernels. `device` false emulates the NPU number format on
+// the CPU (no device is opened); true opens the NPU through Gufo's
+// installed programs and throws when there is none.
+enum class NpuNumberFormat { kFp32, kQ8, kQ8x2, kBfp16 };
+struct NpuBackendOptions {
+  std::size_t threads = 0;  // host threads; 0: min(8, hardware threads)
+  std::size_t max_window = 4096;
+  NpuNumberFormat format = NpuNumberFormat::kBfp16;
+  bool device = false;
+  unsigned device_index = 0;
+};
+std::unique_ptr<Backend> CreateNpuBackend(const ModelFiles& model,
+                                          const NpuBackendOptions& options);
+
 }  // namespace privacy_filter
