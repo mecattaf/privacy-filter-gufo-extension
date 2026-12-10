@@ -34,18 +34,28 @@ of `openai/privacy-filter@7ffa9a04` (`models.lock.json` hashes).
 
 ## Serve smoke (`tools/serve_smoke.sh`, deployed gufo 0.41.0, SDK-installed module)
 
-- `gufo decide`: exit 0, 4 spans (`private_person`, `private_phone`,
-  `private_email`, `account_number`), decision 74 ms, 1.4 s including load.
-- `gufo serve decision` on 127.0.0.1: model loaded in 1,039 ms, RSS
-  2,773 MiB; typed request 200 (67 ms), redacted request 200 (31 ms), empty
-  text 200, unknown field 400, bad `output_mode` 400, missing `text` 400
-  (`invalid_request_error` with the provider's message).
-- Before the expert prefault (first smoke): load 956 ms at RSS 374 MiB, but
-  the first `decide` took 19.0 s and a second short request 1.1 s, from
-  first-use page faults on the NFS-backed weights. The backend now reads the
-  2.5 GB of expert tables once at load with Gufo's
-  `gufo::platform::PrefaultMappedRange` (`CpuBackendOptions::prefault_experts`).
-  The page-cache state of the two runs was not controlled.
+Three runs, one per commit; logs in `docs/evidence/serve-smoke-<commit>/`.
+Every run: `gufo decide` exit 0 with 4 spans (`private_person`,
+`private_phone`, `private_email`, `account_number`); `gufo serve decision`
+on 127.0.0.1 answered the typed, redacted and empty-text requests with 200
+and an unknown field, a bad `output_mode` and a missing `text` with 400
+(`invalid_request_error` carrying the provider's message).
+
+| Commit | Expert prefault | `decide` total / decision | serve load, RSS | typed / redacted request |
+| --- | --- | --- | --- | --- |
+| `2508a36` | none | 21.0 s / 19.0 s | 956 ms, 374 MiB | 83 ms / 1,120 ms |
+| `bf23336` | page-touch loop | 1.4 s / 74 ms | 1,039 ms, 2,773 MiB | 67 ms / 31 ms |
+| `e11e08f` | Gufo `PrefaultMappedRange` | 109.7 s / 3.55 s | 1,110 ms, 2,780 MiB | 80 ms / 939 ms |
+
+The timings are not comparable run to run: the host was shared and the page
+cache state was not controlled. Without a prefault the first requests paid
+first-use page faults on the NFS-backed weights (19 s). The `e11e08f` run
+started with a cold cache while another job was hashing a 26B checkpoint on
+the same NFS share (load average about 16): its `decide` spent about 106 s
+populating 2.5 GB at load, and its decision and second serve request were
+still slow for reasons not established here (CPU contention at nice 10 is
+the likely one; not checked). First-request latency on a quiet host is
+open.
 
 ## CPU throughput (measured, `privacy_filter_probe --bench`, warm cache, nice 10, shared host)
 
