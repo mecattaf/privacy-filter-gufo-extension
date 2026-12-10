@@ -142,7 +142,7 @@ build host has no XDNA device. One more label here: **emulated
 | Default format | bfp16 | from the table and the plan: all pass the gate, only BfpGemm suits the expert calls; q8x2 selectable as the exact alternative |
 | ctest | pass | cpu-tested: 5/5 (`unit`, `tokenizer`, `forward`, `npu_unit`, `npu_forward`) with the model; without it `unit` and `npu_unit` pass and the three model tests skip. `privacy_filter.npu_device` (label `npu`) is not run. Select CPU tests with `ctest -L cpu -LE 'gpu\|hip\|npu' -R '^privacy_filter\.'` (or `-L cpu`): `-LE gpu` alone selects 6 tests, the sixth being `privacy_filter.npu_device` (labels `npu`, `hardware`), so no CPU-only checklist may use it (measured with `ctest -N`, `evidence/fix-review/ctest-selection.log`). Re-run at the fix round: 5/5 again (below) |
 | HARDWARE.md | written | four device checks with commands and gates: probe and upload, one-layer numerics, full parity and recall gate, tokens/s |
-| Registry readiness | done, not submitted | measured: REVIEW.md checklist; clean clone of `d5cd37b` installed with networking off (0 warnings, 23 s), digest `sha256:2a6cee09...` equal to `registry.py digest`; with an empty Cargo home the install stops at configure with the `cargo fetch --locked` command; `registry/privacy_filter.json` re-pinned to `d5cd37b`, `api_version >= 0.3.76`, passes the registry's entry validation |
+| Registry readiness | done, not submitted | measured: REVIEW.md checklist; clean clone of `d5cd37b` installed with networking off (0 warnings, 23 s), digest `sha256:2a6cee09...` equal to `registry.py digest`; with an empty Cargo home the install stops at configure with the `cargo fetch --locked` command; `registry/privacy_filter.json` re-pinned to `d5cd37b`, `api_version >= 0.3.76`, passes the registry's entry validation. Superseded by the fix round: the draft now pins `a8ab7de` (below) |
 
 Findings for the owner, not acted on beyond what is said:
 
@@ -185,7 +185,20 @@ found one major and seven minor items. All eight are fixed. Logs:
 | 7 | `tokenizer-rs/CMakeLists.txt` said "logic unchanged"; `npu_plan.hpp` cited `q8_gemm.hpp:39` | The header names what was added against hy-memory `8f420cae` (the `PRIVACY_FILTER_CARGO_HOME` cache variable, used by the crate check and passed to cargo as `CARGO_HOME`); `UPSTREAM.md` says so too. The cite is `q8_gemm.hpp:34` | read: a name-normalised diff against the donor file; `kMaxArenaBytes` at `q8_gemm.hpp:34` |
 | 8 | README's `Use` started with an install by URL, which fails while the repository is private | One line before it: the repository is private for now, install from a local clone | written |
 
-Build and tests at the fix round (staged working tree, then committed):
+Registry draft (**measured**): `d5cd37b` carries the wrong credit, so the
+draft is re-pinned to the fix commit `a8ab7de`. A clean clone of it from
+GitHub (0 changed files before and after) installed with the deployed
+0.41.0 SDK and the prepared Cargo home inside `unshare -rn` (only `lo`,
+down; GitHub unreachable) in 19 s with 0 compiler warnings
+(`sdk-install-offline-a8ab7de.log`); the digest `gufo extension install`
+recorded, `sha256:9a8cd434e72b...`, equals `registry.py digest` of the
+clone; the updated entry passes `registry.py`'s entry validation with no
+errors or warnings, and its name, version, `api_version` and platforms equal
+the clone's `extension.json`. The empty-Cargo-home stop was not repeated:
+the crate check did not change.
+
+Build and tests at the fix round (the staged working tree; its code equals
+`a8ab7de`, only `STATUS.md` and the evidence were added after the runs):
 **compiled**: all 8 manifest targets in tree, status 0, 0 warnings
 (`build.log`). **cpu-tested**: `ctest -L cpu -LE 'gpu|hip|npu'` 5/5 with
 the model (`forward` 5.6 s at 16 threads: log-prob max abs 9.7e-5 over
