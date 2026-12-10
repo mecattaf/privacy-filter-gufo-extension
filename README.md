@@ -17,9 +17,12 @@ schema.
   `extension.json` and `models.lock.json`.
 - Memory: the BF16 expert tables stay memory-mapped and are read in at load
   (about 2.8 GB resident).
-- Backends: `cpu` (this release). The CPU backend computes in FP32 from the
-  BF16 checkpoint and is the oracle and baseline for a planned NPU backend.
-  It needs no GPU, so the provider is available in every Gufo build.
+- Backends:
+
+  | Backend | State |
+  | --- | --- |
+  | `cpu` | This release. FP32 from the BF16 checkpoint; the oracle and baseline for the NPU backend. Needs no GPU, so the provider is available in every Gufo build. |
+  | `npu` (AMD XDNA) | Not written yet. `--privacy-filter-backend npu` is refused with an explanatory error. |
 
 ## Limits (read before relying on it)
 
@@ -30,6 +33,15 @@ only 0.617 for secrets on CredData, and recall for clue-free addresses
 (0.214) and dates (0.220) is low. It is primarily English and degrades on
 non-Latin scripts. The label policy is fixed; changing it needs finetuning.
 Use it as one layer of a privacy design, with review where mistakes matter.
+
+The output is the reference runtime's span schema (below), not OpenAI's
+moderation (`/v1/moderations`) shape: it has no flagged/category-score
+fields, and a client that expects moderation results needs an adapter.
+
+This extension reproduces the reference runtime; it does not improve the
+model. [docs/QUALITY.md](docs/QUALITY.md) has the frozen evaluation against
+`opf` (what was measured, the numbers, what was not checked) and
+[docs/EVALUATION.md](docs/EVALUATION.md) the protocol.
 
 ## Use
 
@@ -90,6 +102,9 @@ ctest -R '^privacy_filter\.' -L cpu
 
 Model-dependent tests skip (exit 77) without their variables.
 `docs/STATUS.md` records what has been run, with evidence labels.
+`privacy_filter_eval` and `tools/eval/` run the frozen evaluation
+(`docs/EVALUATION.md`); `tools/eval/fetch_datasets.py` rebuilds the
+third-party rows, which are not in this repository.
 `docs/MODEL-CONTRACT.md` describes the checkpoint contract the loader
 enforces.
 

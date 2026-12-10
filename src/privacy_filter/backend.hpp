@@ -20,8 +20,10 @@ class ModelFiles;
 
 // Optional intermediate values for parity tests, all FP32, row-major,
 // [tokens, hidden] unless noted. Backends fill what they can; an NPU backend
-// may leave per-layer taps empty.
+// may leave per-layer taps empty. With router_only set, only the router
+// choices and weights are filled (the evaluation's per-expert row counts).
 struct ForwardTaps {
+  bool router_only = false;
   std::vector<float> embedding;
   std::vector<std::vector<float>> after_attention;  // per layer
   std::vector<std::vector<float>> after_mlp;        // per layer
@@ -48,9 +50,9 @@ public:
 struct CpuBackendOptions {
   std::size_t threads = 0;  // 0: min(8, hardware threads)
   std::size_t max_window = 4096;
-  // Populate the memory-mapped expert tables at load (Gufo's
-  // PrefaultMappedRange), so that requests do not pay first-use page faults
-  // (slow with network storage).
+  // Populate the memory-mapped expert and token embedding tables at load
+  // (Gufo's PrefaultMappedRange), so that requests do not pay first-use page
+  // faults (slow with network storage).
   bool prefault_experts = true;
 };
 

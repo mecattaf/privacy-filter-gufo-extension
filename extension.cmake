@@ -51,11 +51,18 @@ gufo_extension_target(
   LINK_LIBRARIES gufo_ext_runtime gufo_ext_core
 )
 
+# Frozen-evaluation runner (tools/eval/frozen_eval.py, docs/EVALUATION.md).
+gufo_extension_target(
+  NAME privacy_filter_eval
+  SOURCES tools/eval_runner.cpp ${_privacy_filter_library_sources}
+  LINK_LIBRARIES gufo_ext_runtime gufo_ext_core
+)
+
 # The operators are compared against the reference and across machines;
 # no fused multiply-add contraction anywhere in this extension's code.
 foreach(_privacy_filter_target IN ITEMS gufo_privacy_filter
         privacy_filter_unit_test privacy_filter_tokenizer_test
-        privacy_filter_forward_test privacy_filter_probe)
+        privacy_filter_forward_test privacy_filter_probe privacy_filter_eval)
   if(TARGET ${_privacy_filter_target})
     target_include_directories(${_privacy_filter_target} PRIVATE
       "${GUFO_EXTENSION_BUILD_ROOT}/src")
@@ -67,7 +74,7 @@ endforeach()
 set(_privacy_filter_tokenizer_users "")
 foreach(_privacy_filter_target IN ITEMS gufo_privacy_filter
         privacy_filter_tokenizer_test privacy_filter_forward_test
-        privacy_filter_probe)
+        privacy_filter_probe privacy_filter_eval)
   if(TARGET ${_privacy_filter_target})
     list(APPEND _privacy_filter_tokenizer_users ${_privacy_filter_target})
   endif()

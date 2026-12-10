@@ -183,16 +183,21 @@ public:
           x[t * H + j] = kernels::Bf16ToFloat(row[j]);
       }
     });
+    // Activation taps unless only the router choices were asked for.
+    const bool full_taps = taps && !taps->router_only;
     if (taps) {
+      const bool router_only = taps->router_only;
       *taps = ForwardTaps{};
-      taps->embedding = x;
+      taps->router_only = router_only;
+      if (full_taps)
+        taps->embedding = x;
     }
     for (std::size_t l = 0; l < config_.layers; ++l) {
       Attention(layers_[l], &x);
-      if (taps)
+      if (full_taps)
         taps->after_attention.push_back(x);
       Experts(layers_[l], &x, taps);
-      if (taps)
+      if (full_taps)
         taps->after_mlp.push_back(x);
     }
     std::vector<float> normed(T * H);
@@ -205,20 +210,24 @@ public:
       kernels::Gemm(normed.data() + a * H, b - a, H, score_t_.data(), labels,
                     score_bias_.data(), logits->data() + a * labels);
     });
-    if (taps)
+    if (full_taps)
       taps->final_norm = std::move(normed);
   }
 
 private:
-  // Populate the mapped expert tables (2.5 GB) at load with Gufo's parallel
-  // MADV_POPULATE_READ prefault; they stay mapped. This moves first-use page
-  // faults from the first requests to load time. Measured before this
-  // existed: a first 34-token request with the weights on NFS took 19 s, a
-  // warm one 0.08 s.
+  // Populate the mapped expert tables (2.5 GB) and the token embedding table
+  // (256 MB) at load with Gufo's parallel MADV_POPULATE_READ prefault; they
+  // stay mapped. This moves first-use page faults from the first requests to
+  // load time. Measured before this existed: a first 34-token request with
+  // the weights on NFS took 19 s, a warm one 0.08 s. With only the experts
+  // prefaulted, every new token id still faulted its embedding row in: on a
+  // busy NFS share the frozen evaluation's five 30-token fixtures took 16 s.
   void PrefaultExperts() const {
     const std::size_t E = config_.experts;
     const std::size_t H = config_.hidden;
     const std::size_t I = config_.intermediate;
+    gufo::platform::PrefaultMappedRange(
+        embedding_, config_.vocab * H * sizeof(std::uint16_t));
     for (const Layer& layer : layers_) {
       gufo::platform::PrefaultMappedRange(
           layer.gate_up, E * H * 2 * I * sizeof(std::uint16_t));

@@ -121,6 +121,13 @@
         "testing"
       ],
       "role": "test"
+    },
+    "privacy_filter_eval": {
+      "requires": [
+        "linux",
+        "testing"
+      ],
+      "role": "test"
     }
   },
   "tests": [

@@ -1,0 +1,164 @@
+# Frozen evaluation
+
+How privacy_filter is compared with OpenAI's reference runtime (`opf`), on
+which inputs, with which gates, and how to re-run it for another backend or
+number format. The numbers of the current run are in
+[QUALITY.md](QUALITY.md); what was run when is in [STATUS.md](STATUS.md).
+
+This is a parity test of the port against the official runtime, not a new
+measurement of the model's accuracy. The one accuracy number here (span F1
+on PII-Masking-300k) is a sanity check of the label mapping, not a gate.
+
+## Reference
+
+- Runtime: [openai/privacy-filter](https://github.com/openai/privacy-filter)
+  (`opf`) at `f7f00ca7fb869683eb732c010299d901457f19c3`, imported from a
+  checkout whose files are SHA-256-checked before import
+  (`tools/eval/frozen_eval.py`, `OPF_FILES`).
+- Numbers: FP32. `opf` widens the BF16 checkpoint to FP32 when the
+  checkpoint's `config.json` says `param_dtype: fp32`; the reference uses a
+  copy of `original/config.json` with that one change and symlinks to the
+  original `model.safetensors` and `viterbi_calibration.json`. All
+  arithmetic is FP32 on the CPU. (`opf`'s default is BF16; the earlier
+  capture in `tests/fixtures/reference` showed BF16 and FP32 `opf` disagree
+  on 2 of 23 cases, so FP32 is the oracle.)
+- Windows: `opf`'s CPU default, 4,096 tokens, non-overlapping, each from
+  position 0. The extension uses the same windows.
+- Environment: CPU-only Python 3.13.16, torch 2.14.1, tiktoken 0.12.0 with
+  a hash-checked `o200k_base` file; 16 threads; one job at a time under a
+  12 GiB memory cap.
+- Memoization: the harness caches the model output of identical windows
+  (same ids, same length). Each window starts at position 0, so equal ids
+  give equal logits; only the >128k-token adversarial input repeats windows.
+  The first cache hit of a run is recomputed and compared; the receipt
+  records the difference (see QUALITY.md).
+
+## Frozen sets
+
+`tests/quality/manifest.json` freezes every set: source, revision, licence,
+selection rule, per-row SHA-256 of the UTF-8 text, a set hash over the
+canonical rows (id, text, gold spans) and token counts.
+
+| Set | Rows | Tokens | Source | In git |
+| --- | ---: | ---: | --- | --- |
+| (a) fixtures | 5 | 145 | `opf` `examples/data/sample_eval_five_examples.jsonl` (Apache-2.0, synthetic) | no (read from the pinned `opf` checkout) |
+| (b) pii300k | 300 | 33,705 | ai4privacy/pii-masking-300k @ `c8c77895`, English validation file, 300 rows sampled with seed 20261210 | **no** (licence) |
+| (c) spy | 200 | 112,949 | mks-logic/SPY @ `093be5a0`, 100 legal and 100 medical rows, seeded samples | no (fetch script) |
+| (d) adversarial | 40 | 153,626 | `tests/quality/adversarial.jsonl`, hand-written | yes |
+| (e) tokenizer | 500 | 15,410 | strings of `tests/fixtures/tokenizer-golden.json` | yes |
+
+Licences and handling:
+
+- **PII-Masking-300k** is under the AI4Privacy Dataset and Derivative
+  Products License (`LICENSE.md` at the pinned revision): academic research
+  and non-commercial use with acknowledgement; redistribution, sharing and
+  derivative works need a written licence. This evaluation uses it locally
+  for a non-commercial parity check. No row is in this repository; only
+  hashes and `tools/eval/fetch_datasets.py`, which downloads the pinned file
+  and rebuilds the rows. Only aggregate numbers are reported. Acknowledgement:
+  PII-Masking-300k by Ai4Privacy. If that use does not fit your situation,
+  skip set (b).
+- **SPY** is CC BY 4.0: M. Savkin, T. Ionov and V. Konovalov, "SPY:
+  Enhancing Privacy with Synthetic PII Detection Dataset", NAACL 2025 SRW,
+  <https://aclanthology.org/2025.naacl-srw.23/>. SPY ships placeholders
+  (`<NAME>`, `<EMAIL>`, ...) and fills them with Faker in its loading
+  script; `fetch_datasets.py` fills them with deterministic stand-in values
+  instead (no Faker dependency). The rows are adapted that way and sampled.
+- Gold spans: (b) uses the model card's section 7.2.1 label map (the file
+  spells date of birth `BOD`; mapped to `private_date`), drops unmapped
+  labels (331 spans) and the 2 annotations whose offsets do not spell their
+  value; (c) uses the card's Table 3 map. The card's own baseline also
+  applied rule-based label corrections that are not published, so (b) here
+  is not the card's evaluation set.
+- (d) covers: empty and whitespace-only input; two-, three- and four-byte
+  UTF-8 (accents, CJK, Hangul, Devanagari, Arabic with directional marks,
+  emoji and ZWJ sequences, combining marks, zero-width and no-break spaces,
+  U+2028/U+2029/NEL); CRLF, tabs, JSON, HTML, markdown; o200k special-token
+  strings; placeholder-like and real-looking secrets (API keys, JWT, PEM,
+  credentials in URLs, connection strings); long single-token runs (6,000
+  `=`, 4,000 digits, a 6,000-letter word, 2,000 emoji, 6,000 spaces, 3,000
+  repeats of one word); a name straddling the 4,096-token window boundary
+  (tokens 4,095 and 4,096); about 6,600 tokens of varied PII prose (two
+  windows); and 134,400 tokens (33 windows; the 64-token unit divides the
+  window, so the 32 full windows are identical: 2 distinct windows).
+
+## Gates
+
+| # | Gate | Sets | Threshold |
+| --- | --- | --- | --- |
+| 1 | Tokenizer: token ids equal tiktoken `o200k_base` (all special tokens allowed); byte offsets round-trip: contiguous from 0, cover the text, and each token's slice equals the token's bytes | e | 100% |
+| 2 | Per-token log-softmax max abs difference against `opf` FP32; argmax identical; token ids identical | a + d | <= 1e-3; 0 differences |
+| 3 | Viterbi spans (label, start, end) exact match | b + c | >= 99.9% |
+| 3 | Viterbi spans exact match | a | 100% |
+| 3 | Redacted text byte-identical | a | 100% |
+| 4 | Span F1 on (b), next to the card's 0.926 (sanity, not a gate) | b | none |
+| 6 | Service: 8 concurrent requests answered exactly as sequentially; a 131,072-character request windowed with no crash and the server's peak RSS under 4 GiB | fixtures and adversarial texts | all equal; < 4 GiB |
+
+Span exact match counts every reference span found with the same label,
+start and end, over the union of reference spans and spans only the
+extension produced. Gate 5 of the design (Q8 experts) does not apply: no Q8
+path exists.
+
+Span F1 follows `opf eval`'s span metric (`opf/_eval/metrics.py`): gold
+character spans are projected onto tokens with `opf`'s own
+`labels_from_entities`, both sides go through `labels_to_spans`, character
+offsets and whitespace trimming, a predicted span counts for precision when
+it lies inside a gold span and a gold span counts for recall when it lies
+inside a predicted span (same label when typed). It is reported typed and
+untyped, with the gold spans as given and with adjacent same-label gold
+spans merged (the dataset labels first and last names separately; the
+model marks the whole name).
+
+## Running it
+
+All runs are CPU-only on compute-host under `runtime-test` with
+`HIP_VISIBLE_DEVICES`, `ROCR_VISIBLE_DEVICES` and `CUDA_VISIBLE_DEVICES`
+empty, a 12 GiB memory cap and the shared `ref.lock`. `D` is a data
+directory outside the checkout.
+
+```sh
+# 1. Rows of (b) and (c), checked against the manifest (standard library only).
+python3 -I tools/eval/fetch_datasets.py --out $D
+# 2. Case files for all five sets, checked against the manifest.
+python3 -I tools/eval/frozen_eval.py expand --data $D \
+  --tiktoken-cache $D/tiktoken --opf-source $D/opf-src
+# 3. Reference (opf FP32), in short runs: --start/--count select rows.
+python3 -I tools/eval/frozen_eval.py reference --data $D --tiktoken-cache $D/tiktoken \
+  --opf-source $D/opf-src --checkpoint $D/ckpt-fp32 --set spy --start 0 --count 25 \
+  --threads 16 --out $D/ref-opf-fp32
+# 4. Extension, one backend and number format (privacy_filter_eval target).
+python3 -I tools/eval/frozen_eval.py extension --data $D --binary $BUILD/privacy_filter_eval \
+  --model $MODEL --set spy --backend cpu --number-format fp32 --out $D/ext-cpu-fp32
+# 5. Gates.
+python3 -I tools/eval/frozen_eval.py compare --data $D --tiktoken-cache $D/tiktoken \
+  --opf-source $D/opf-src --checkpoint $D/ckpt-fp32 \
+  --ref $D/ref-opf-fp32 --ext $D/ext-cpu-fp32 --out $D/report-cpu-fp32.json
+# 6. Service gate, with the module installed into $STORE.
+GUFO_EXTENSIONS_DIR=$STORE tools/eval/service_check.sh gufo $MODEL \
+  $D/cases/adversarial.jsonl $D/service
+```
+
+The opf reference runs at about 25 to 36 tokens/s on this CPU (measured,
+16 threads; its CPU MoE path gathers each token's expert weights), so the
+full reference takes about 1.5 hours of locked time; the extension side
+takes minutes.
+
+## Re-running for another backend or number format
+
+`privacy_filter_eval --backend NAME --number-format NAME` selects the
+backend in one place (`MakeBackend` in `tools/eval_runner.cpp`); this build
+has `cpu`/`fp32` only and refuses anything else. An NPU-format emulation or
+the NPU backend plugs in there and writes the same files, so
+`frozen_eval.py compare --ref $D/ref-opf-fp32 --ext $D/ext-<backend>-<format>`
+applies the same gates with no new reference run. The runner also writes
+`<set>.00000.router.json`: rows per expert per layer, active experts and the
+largest expert row count per window, from the backend's router choices
+(`ForwardTaps::router_only`), for dispatch planning.
+
+## Not covered
+
+- CredData (the card's secret benchmark) is not here: its licence and pin
+  were not checked.
+- Languages other than English are only in (d) and only as single strings.
+- Accuracy is measured against the dataset labels only for (b), as a sanity
+  check; nothing here re-measures the card's numbers.

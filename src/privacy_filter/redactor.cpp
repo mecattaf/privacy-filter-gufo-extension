@@ -138,7 +138,11 @@ Value Redactor::Redact(std::string_view text, const RedactOptions& options) {
     throw std::invalid_argument("output_mode must be typed or redacted");
   if (options.decode_mode != "viterbi" && options.decode_mode != "argmax")
     throw std::invalid_argument("decode_mode must be viterbi or argmax");
-  const Prediction prediction = Predict(text, options);
+  return Result(Predict(text, options), options);
+}
+
+Value Redactor::Result(const Prediction& prediction,
+                       const RedactOptions& options) {
   // _redact_text: placeholders in span order (sorted by start).
   std::string redacted;
   std::size_t cursor = 0;

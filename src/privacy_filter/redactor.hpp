@@ -58,6 +58,9 @@ public:
   // on each span.
   gufo::json::Value Redact(std::string_view text,
                            const RedactOptions& options);
+  // The Redact result of a finished prediction (no second forward).
+  static gufo::json::Value Result(const Prediction& prediction,
+                                  const RedactOptions& options);
   // Parses a /v1/systemone body (see docs/MODEL-CONTRACT.md); throws
   // std::invalid_argument for a malformed request.
   gufo::json::Value Decide(const gufo::json::Value& request);
