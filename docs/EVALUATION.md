@@ -164,14 +164,41 @@ minutes, and `compare` a few seconds.
 ## Re-running for another backend or number format
 
 `privacy_filter_eval --backend NAME --number-format NAME` selects the
-backend in one place (`MakeBackend` in `tools/eval_runner.cpp`); this build
-has `cpu`/`fp32` only and refuses anything else. An NPU-format emulation or
-the NPU backend plugs in there and writes the same files, so
+backend in one place (`MakeBackend` in `tools/eval_runner.cpp`): `cpu`
+(`fp32`), `npu-emulated` (`fp32`, `bfp16`, `q8x2`, `q8`: the NPU backend's
+host path with the products computed on the CPU in that format) and `npu`
+(`bfp16`, `q8x2`, `q8`; needs an XDNA device and refuses to start without
+one). Every backend writes the same files, so
 `frozen_eval.py compare --ref $D/ref-opf-fp32 --ext $D/ext-<backend>-<format>`
 applies the same gates with no new reference run. The runner also writes
 `<set>.00000.router.json`: rows per expert per layer, active experts and the
 largest expert row count per window, from the backend's router choices
-(`ForwardTaps::router_only`), for dispatch planning.
+(`ForwardTaps::router_only`), for dispatch planning; `--plan-stats` adds
+`<set>.00000.plan.json`, the BfpGemm and Q8Gemm Runs, dispatches, jobs and
+padded rows those choices would cost per window (`docs/NPU-PLAN.md`).
+
+The NPU number formats are judged against the CPU FP32 run rather than
+opf (`docs/QUALITY.md` section 6):
+
+```sh
+for f in bfp16 q8x2 q8; do for s in fixtures pii300k spy adversarial; do
+  python3 -I tools/eval/frozen_eval.py extension --data $D --binary $BUILD/privacy_filter_eval \
+    --model $MODEL --set $s --backend npu-emulated --number-format $f --out $D/npu-eval/emu-$f
+done; done
+python3 -I tools/eval/frozen_eval.py formats --data $D --tiktoken-cache $D/tiktoken \
+  --opf-source $D/opf-src --checkpoint $D/ckpt-fp32 --base $D/ext-cpu-fp32 \
+  --run bfp16=$D/npu-eval/emu-bfp16 --run q8x2=$D/npu-eval/emu-q8x2 --run q8=$D/npu-eval/emu-q8 \
+  --out $D/npu-eval/formats.json
+```
+
+`formats` reports per format and set: log-probability and argmax
+differences, Viterbi label mismatches, spans exactly equal to the base run
+(over the base's spans plus the format's extra ones), rows whose spans or
+redacted text changed, and on PII-Masking-300k and SPY the span F1, recall
+and precision with their change in points. Gate: recall (typed, gold spans
+as given) at most 0.5 point below the base on both public sets and no span
+change on the five fixtures. The emulated runs took 2 to 4 minutes per
+format with 16 threads.
 
 ## Not covered
 

@@ -3,7 +3,8 @@
 Updated 2026-12-10. Evidence labels: **written** (code exists, not
 compiled), **compiled**, **cpu-tested** (run on CPU, result observed),
 **reference-captured** (output of the official runtime recorded),
-**measured**, **assumed**. Nothing here has run on a GPU or NPU; every run
+**measured**, **emulated (format-level), not device** (NPU number formats
+computed on the CPU), **assumed**. Nothing here has run on a GPU or NPU; every run
 below was CPU-only under `runtime-test` with `HIP_VISIBLE_DEVICES`,
 `ROCR_VISIBLE_DEVICES` and `CUDA_VISIBLE_DEVICES` empty and a 12 GiB memory
 cap. Logs are in `docs/evidence/`.
@@ -119,6 +120,52 @@ The locked crates were fetched instead with
 88 crates, checksums from `Cargo.lock`) into a Cargo home outside the
 checkout, and both builds were repeated with it.
 
+## NPU backend, privacy-npu package
+
+Placement: [NPU-PLAN.md](NPU-PLAN.md). Emulated quality and the default
+format: [QUALITY.md](QUALITY.md) section 6. Device checks still to run:
+[HARDWARE.md](HARDWARE.md). Review checklist: [REVIEW.md](REVIEW.md).
+Logs: `docs/evidence/privacy-npu/`. **No step opened an NPU or GPU**; the
+build host has no XDNA device. One more label here: **emulated
+(format-level), not device**.
+
+| Item | State | Evidence |
+| --- | --- | --- |
+| Gemm interface, host path | done | compiled: `gemm.hpp` with an emulated (`gemm_emulated.cpp`) and a device (`gemm_device.cpp`, Gufo `BfpGemm` / `Q8Gemm` through `<gufo/ext/experimental/npu.hpp>`) implementation under one host path (`npu_backend.cpp`); per layer one Run for q/k/v, one for o, one with up to 128 expert gate/up calls and one with up to 128 down calls |
+| Device implementation | compiled, not run | compiled in tree and through the deployed SDK; every `gufo::` symbol the module imports (18 in `gufo::npu`) is exported by the deployed `gufo` 0.41.0 binary (`nm`, measured). Never executed: no device |
+| Provider switch | done | cpu-tested: `--npu` / `--privacy-filter-backend npu` start the NPU backend only after `gufo::npu::ProbeDevices()` (sysfs only) finds a device; here `gufo decide --npu` and `gufo serve decision --npu` exit 1 with "no AMD XDNA NPU on this machine (no amdxdna node under /sys/class/accel); run without --npu to use the CPU backend", and without `--npu` the CPU backend serves (decide, serve 200/400 paths) under `runtime-test` with the GPU variables empty |
+| Plan arithmetic | done | cpu-tested: `privacy_filter.npu_unit` from the committed safetensors header: 1,258,291,200 expert parameters; arenas bfp16 3.375 GiB of experts (over the 2 GiB BfpGemm limit: split into 2 x 4 layers, 4.92 GiB pinned), q8 2.17 GiB pinned, q8x2 3.25 GiB pinned (limit 4 GiB); even-routing Runs and dispatches at 128, 512 and 4,096 tokens (NPU-PLAN.md sections 3 and 5) |
+| Measured-routing plans | done | measured routing, plan arithmetic: `privacy_filter_eval --plan-stats` at windows of 128, 512 and 4,096 tokens: grouping turns 1,650 to 2,060 Runs per window into 32; BfpGemm 1,000 to 1,100 jobs per window, Q8Gemm 1,900 to 42,000 (NPU-PLAN.md section 5) |
+| Program for the experts | chosen | BfpGemm; products-only cost from Gufo's figures (assumed) beats the CPU only on windows of about 512 tokens or more |
+| Format emulation | done | cpu-tested: `privacy_filter.npu_unit` (format error against double: q8 6.0e-4 to 8.5e-4, q8x2 1.2e-5 to 2.2e-5, bfp16 1.2e-3 to 1.6e-3; the bfp encoder equals Gufo's `EncodeBfp16Block`), `privacy_filter.npu_forward` (fp32 variant bit-identical to the CPU backend with identical routing; each format at least 99% argmax agreement on 23 cases, fixture spans kept) |
+| Frozen eval, three formats | done | emulated (format-level), not device: all pass the proposed gate. bfp16 99.0% of spans equal to FP32 on (b)+(c), recall -0.20 / -0.22 point; q8x2 100%, 0 / 0; q8 99.2%, -0.07 / 0; no fixture span changes (QUALITY.md section 6) |
+| Default format | bfp16 | from the table and the plan: all pass the gate, only BfpGemm suits the expert calls; q8x2 selectable as the exact alternative |
+| ctest | pass | cpu-tested: 5/5 (`unit`, `tokenizer`, `forward`, `npu_unit`, `npu_forward`) with the model; without it `unit` and `npu_unit` pass and the three model tests skip. `privacy_filter.npu_device` (label `npu`) is not run |
+| HARDWARE.md | written | four device checks with commands and gates: probe and upload, one-layer numerics, full parity and recall gate, tokens/s |
+| Registry readiness | done, not submitted | REVIEW.md; registry draft re-pinned (below) |
+
+Findings for the owner, not acted on beyond what is said:
+
+- The bfp16 expert weights need 3.375 GiB as BfpGemm lays them out, against
+  its 2 GiB arena limit (the brief's 1.32 GiB estimate ignores padding).
+  Implemented split: two BfpGemm instances of four layers each, costing
+  780 MiB more pinned memory and two context switches per forward (assumed
+  2 to 3 ms each).
+- Q8Gemm caches one instruction stream per distinct call list without
+  eviction (`q8_gemm.cpp:84`, `:375`); grouped expert Runs have
+  data-dependent row counts, so a long-running server's cache would grow
+  without bound. A Gufo-side fix (eviction or shape-keyed templates) would
+  be needed before Q8 experts are served.
+- On Gufo's published per-tile and per-dispatch figures (assumed), the
+  NPU's products alone run slower than the CPU backend's whole forward on
+  short requests (about 1,900 tokens/s on the evaluation's average
+  291-token request against 2,280 to 2,640 on 8 CPU threads); the NPU wins
+  only on windows of about 512 tokens or more. This sharpens the earlier
+  finding that the CPU baseline is above the design's 2k tokens/s deferral
+  threshold. Placement stays NPU, as decided.
+- `api_version` raised from `>= 0.3.67` to `>= 0.3.76`: the module now
+  includes `<gufo/ext/experimental/npu.hpp>`, which has no API promise.
+
 ## Observations
 
 - opf's own default (BF16 weights) differs from opf FP32 on 2 of 23 cases:
@@ -132,13 +179,13 @@ checkout, and both builds were repeated with it.
 
 ## Not done here
 
-- NPU backend: interface only (`backend.hpp`); `--privacy-filter-backend npu`
-  is refused with an explanatory error. Not written yet; the evaluation
-  harness takes `--backend` / `--number-format` for it.
+- NPU backend on a device: compiled only. Probe, upload, numerics against
+  the emulation, the recall gate and tokens/s need an XDNA machine
+  (HARDWARE.md N1 to N4).
 - CredData and non-English evaluation sets; the card's numbers are not
   re-measured.
 - Throughput on a quiet host, a tuned CPU kernel, and cold-cache
   first-request latency after the embedding prefault.
 - Registry: `registry/privacy_filter.json` is a draft (not submitted); the
-  repository is private and the release commit is not chosen (priv-p15).
+  repository is private, which the registry cannot fetch.
 - `flake.nix` is written, not evaluated (it fetches the Gufo flake).

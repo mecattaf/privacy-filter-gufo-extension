@@ -1,0 +1,50 @@
+# Registry readiness: review checklist
+
+Updated 2026-12-10. A self-audit against the registry's
+`.github/pull_request_template.md` and `REVIEW.md`
+(gufo-org/gufo-extension at `c9fd7c5`) and the review skill's specifics,
+done before any submission. **Nothing has been submitted**; the repository
+is private, which the registry cannot fetch. Evidence labels as in
+[STATUS.md](STATUS.md).
+
+## Author checklist (pull request template)
+
+| Item | State | Evidence |
+| --- | --- | --- |
+| Source licence (SPDX) | Apache-2.0 (`LICENSE`). Code adapted from Apache-2.0 sources (opf, hy-memory, pplx-decider) and MIT sources (Gufo's NPU host code, lfm3's `npu/dense.cpp`), credited in `NOTICE` (MIT text reproduced), `UPSTREAM.md`, `THIRD_PARTY_NOTICES.md` | written |
+| Model weight licence and how users get the weights | `openai/privacy-filter` is Apache-2.0 (card front matter). Not bundled; `extension.json` `models[]` pins revision `7ffa9a04` and the six files the extension reads; `models.lock.json` holds their sizes and SHA-256. Every locked file equals the acquisition receipt (size and SHA-256; the receipt also has `model.sig` and `original/*`, which the extension does not read and does not lock) | measured (compared below) |
+| Maintainers reachable | `@mecattaf` owns the source repository | written |
+| Builds with `gufo extension install <source>@<commit>` | Installs from a local clean clone with the deployed Gufo 0.41.0 SDK (API 0.3.76) on Linux x86-64, network off (below). By URL is not possible while the repository is private | compiled (staged tree, `docs/evidence/privacy-npu/sdk-install-staged.log`); the clean-clone, network-off install of this commit is recorded by the commit after it (a file cannot name its own commit) |
+| Evidence | `docs/QUALITY.md` (frozen evaluation, CPU; emulated NPU formats), `docs/EVALUATION.md` (protocol), `docs/NPU-PLAN.md` (plan arithmetic), `docs/HARDWARE.md` (what is not run), `docs/STATUS.md` | cpu-tested / measured as labelled there |
+| `index.json` regenerated, `registry.py check` | not done (nothing submitted); the draft entry `registry/privacy_filter.json` passes `registry.py`'s own entry validation and its fields equal `extension.json` | written; re-pinned to this commit with a clean-clone digest by the commit after it |
+
+## Reviewer checklist (REVIEW.md and the review skill)
+
+| Check | Finding |
+| --- | --- |
+| No network, process launching, or files outside the model/cache/user paths | Production code (`src/`, `extension.*`) reads only the model directory the host passes. No `getenv`, `system`, `popen`, `exec*`, `fork`, `dlopen`, `dlsym` in `src/` (grep). The device path calls Gufo's NPU programs, which load Gufo's own installed designs (`FindDesign`, `share/gufo/npu`) and their dispatch libraries inside the host; that is Gufo code, used only with `--npu`. |
+| CMake (`extension.cmake` and what it includes) | `extension.cmake` declares targets, tests and licence installs. `src/privacy_filter/tokenizer-rs/CMakeLists.txt` finds `cargo`/`rustc`, checks at configure that every crate locked in `Cargo.lock` is already in the Cargo home (or that a source replacement is configured) and stops with the `cargo fetch --locked` command otherwise; it builds with one `add_custom_command` running `cargo build --release --frozen`. No `execute_process`, `file(DOWNLOAD)`, `FetchContent`, `ExternalProject`, `try_run`, `install(CODE|SCRIPT)`. The cargo step is a process the build runs: disclose it, as hy-memory's review accepted. |
+| How the Rust crate builds without network | Users prepare the 88 locked crates once with `cargo fetch --locked --manifest-path src/privacy_filter/tokenizer-rs/Cargo.toml` (network at preparation, never at build), or point Cargo at a vendored source, and pass that Cargo home to the install (`CARGO_HOME`) or the in-tree build (`-DPRIVACY_FILTER_CARGO_HOME=`). Configure with an unprepared Cargo home stops with that command before anything is built (measured: this package's first SDK install). Clean-clone installs with networking off, with and without prepared crates: recorded by the commit after this one. |
+| No prebuilt binaries or downloads | No object files or libraries. Binary test data: `tests/fixtures/reference/reference.safetensors` (8.9 MB of float32 tensors captured from opf by `tools/reference/capture_reference.py`; not executable, not in `production_paths`). `tests/fixtures/model-header.json` is the model's safetensors header (JSON). |
+| Third-party sources pinned with licences | `Cargo.lock` (88 crates by checksum; notices in `third_party/RUST-LICENSES.txt`); opf, transformers, hy-memory, pplx-decider, Gufo and lfm3 by commit in `UPSTREAM.md`. |
+| Public surface only | `<gufo/ext/...>` headers and `gufo_ext_runtime` / `gufo_ext_core` only. One experimental header: `<gufo/ext/experimental/npu.hpp>` (no API promise, `include/gufo/ext/NO_PROMISE`). Because its presence at older API revisions was not checked, `api_version` is now `>= 0.3.76`, the revision the module was built, tested and installed against (it was `>= 0.3.67`). Expect the usual non-blocking "open-ended api_version" note. Every `gufo::` symbol the module imports is exported by the deployed `gufo` 0.41.0 binary (measured with `nm`). |
+| Truthful metadata | Provider `privacy-filter`, capability `decision`, keys `safetensors:openai_privacy_filter` (config `model_type`) and `safetensors:OpenAIPrivacyFilterForTokenClassification` (`architectures`), model id `privacy-filter` (what `ModelId()` returns). No other registry entry uses these ids (index at `c9fd7c5`). Options: `--privacy-filter-backend`, `--privacy-filter-threads`, `--privacy-filter-window`, `--privacy-filter-npu-format` and `--npu` (boolean, the same name and type as lfm3's and Gufo's own NPU switches, so they merge). `--npu` and `--privacy-filter-backend npu` are implemented and refuse to start without an XDNA device; their device path is compiled, never run, and the README says so. Targets: the module needs nothing (`requires: []`; Gufo's NPU host library is part of every Linux Gufo build); test targets need `linux` and `testing`. Tests: `unit`, `tokenizer`, `forward`, `npu_unit`, `npu_forward` (CPU); `privacy_filter.npu_device` (label `npu`, needs a device) is registered in CMake but not listed in `tests[]`, so a CPU test run does not select it. |
+| Licence allows redistribution; weights not bundled | yes (above). |
+| Accountability | `@mecattaf`. |
+
+## Disclosures the pull request should carry
+
+- The NPU backend is compiled and its number formats are evaluated in a CPU
+  emulation (`docs/QUALITY.md` section 6, labelled "emulated (format-level),
+  not device"); it has not run on an NPU. `docs/HARDWARE.md` lists the four
+  checks it needs. The default backend is the CPU.
+- The bfp16 expert weights need two BfpGemm program instances (the padded
+  layout exceeds one 2 GiB arena; `docs/NPU-PLAN.md` section 3).
+- Q8Gemm caches an instruction stream per distinct call list, unbounded for
+  data-dependent expert calls (`docs/NPU-PLAN.md` section 5); the default
+  format uses BfpGemm.
+- PII-Masking-300k rows are not redistributable and are not in the tree;
+  `tools/eval/fetch_datasets.py` rebuilds them.
+- The registry entry's `revision` must name the release commit and its
+  `digest` must come from a clean clone of it; the draft records the
+  procedure (`registry/README.md`).

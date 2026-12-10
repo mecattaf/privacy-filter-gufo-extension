@@ -21,8 +21,8 @@ schema.
 
   | Backend | State |
   | --- | --- |
-  | `cpu` | This release. FP32 from the BF16 checkpoint; the oracle and baseline for the NPU backend. Needs no GPU, so the provider is available in every Gufo build. |
-  | `npu` (AMD XDNA) | Not written yet. `--privacy-filter-backend npu` is refused with an explanatory error. |
+  | `cpu` (default) | FP32 from the BF16 checkpoint; the oracle and baseline for the NPU backend. Needs no GPU, so the provider is available in every Gufo build. |
+  | `npu` (AMD XDNA), `--npu` | **Compiled, never run on an NPU.** Projections and grouped expert products on Gufo's BfpGemm (bfp16, default) or Q8Gemm (q8x2, q8) programs, the rest on the host ([docs/NPU-PLAN.md](docs/NPU-PLAN.md)). Starts only where the kernel exposes an XDNA device and refuses otherwise. Its number formats were evaluated in a CPU emulation (below); [docs/HARDWARE.md](docs/HARDWARE.md) lists the device checks still to run. By Gufo's published per-tile and per-job figures (assumed, not measured) it could beat the CPU backend only on inputs of about 512 tokens or more. |
 
 ## Limits (read before relying on it)
 
@@ -52,7 +52,8 @@ backend (FP32), against `opf` FP32:
 | Span F1, 300 English PII-Masking-300k rows | 0.920 to 0.930 by scoring variant (card: 0.926 on its own set) | cpu-tested |
 | 8 concurrent requests; one 131,072-character request | answers equal to sequential ones; 200 in 22 s, peak RSS 3.3 GiB | measured |
 | CPU throughput, shared host | 2,280 to 2,640 tokens/s with 8 threads, 3,060 to 3,710 with 16 | measured |
-| NPU backend | not written yet | - |
+| NPU number formats on the frozen evaluation, against the FP32 run | all three pass the proposed gate (recall at most 0.5 point lower, fixtures unchanged): bfp16 (default) 99.0% of spans equal, recall -0.20 / -0.22 point; q8x2 100% equal; q8 99.2% equal, -0.07 / 0 point | emulated (format-level), not device |
+| NPU backend on a device | not run (no NPU on the build machine) | - |
 
 Nothing was run on a GPU or an NPU.
 
@@ -87,7 +88,9 @@ Options for `gufo decide` and `gufo serve decision`:
 | `--context N` (Gufo) | 8192 | Largest request in tokens; longer requests get 400. |
 | `--privacy-filter-window N` | 4096 | Tokens per forward window (opf's CPU default). Text is split into non-overlapping windows exactly as opf does. |
 | `--privacy-filter-threads N` | min(8, hardware threads) | CPU threads. |
-| `--privacy-filter-backend` | `cpu` | Only `cpu` exists in this release. |
+| `--privacy-filter-backend` | `cpu` | `cpu`, or `npu` (the same as `--npu`). |
+| `--npu` | off | Run the projections and expert products on the AMD XDNA NPU. Fails at start, with a message, on a machine without one. Not run on hardware yet. |
+| `--privacy-filter-npu-format` | `bfp16` | NPU weight format: `bfp16` (BfpGemm), `q8x2` or `q8` (Q8Gemm); QUALITY.md section 6. |
 
 ## Build and test
 
@@ -112,6 +115,16 @@ ctest -R '^privacy_filter\.' -L cpu
   opf capture it compares with is committed in `tests/fixtures/reference`
   (written by `tools/reference/capture_reference.py`;
   `GUFO_PRIVACY_FILTER_REFERENCE` selects another capture).
+- `privacy_filter.npu_unit`: the NPU number formats against
+  double-precision references and Gufo's encoder, and the plan arithmetic
+  (arena bytes, dispatches) on the committed safetensors header. Needs
+  nothing.
+- `privacy_filter.npu_forward`: the NPU host path with each format emulated
+  on the CPU against the CPU backend (fp32 must match bit for bit). Needs
+  `GUFO_PRIVACY_FILTER_MODEL`. Opens no device.
+- `privacy_filter.npu_device` (label `npu`, not selected by `-L cpu`): the
+  same on an NPU against the emulation; skips without a device
+  (docs/HARDWARE.md).
 
 Model-dependent tests skip (exit 77) without their variables.
 `docs/STATUS.md` records what has been run, with evidence labels.

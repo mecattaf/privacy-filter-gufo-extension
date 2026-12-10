@@ -1,0 +1,31 @@
+{
+ "kind": "extension",
+ "backend": "npu-emulated",
+ "number_format": "q8x2",
+ "set": "fixtures",
+ "threads": 16,
+ "window": 4096,
+ "seconds": 2.5,
+ "argv": [
+  "/var/tmp/extension-tests/data/privacy-filter/build/extensions/build/privacy_filter/build/privacy_filter_eval",
+  "--model",
+  "/opt/models/weights/gufoext-privacy-filter",
+  "--cases",
+  "/var/tmp/extension-tests/data/privacy-filter/cases/fixtures.jsonl",
+  "--out",
+  "/var/tmp/extension-tests/data/privacy-filter/npu-eval/emu-q8x2/fixtures.00000.jsonl",
+  "--log-probs",
+  "/var/tmp/extension-tests/data/privacy-filter/npu-eval/emu-q8x2/fixtures.00000.f32",
+  "--backend",
+  "npu-emulated",
+  "--number-format",
+  "q8x2",
+  "--threads",
+  "16",
+  "--window",
+  "4096",
+  "--router-stats",
+  "/var/tmp/extension-tests/data/privacy-filter/npu-eval/emu-q8x2/fixtures.00000.router.json"
+ ],
+ "host": "compute-host"
+}

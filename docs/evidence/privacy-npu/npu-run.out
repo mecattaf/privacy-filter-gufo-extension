@@ -1,0 +1,107 @@
+== 2026-12-10T23:29:41+01:00 start 9.96 11.36 13.90 mem_avail_gib=120
+accel: ls: cannot access '/dev/accel': No such file or directory
+accel: /sys/class/accel:
+== 2026-12-10T23:29:41+01:00 ctest-no-model
+status=0
+The following tests did not run:
+	217 - privacy_filter.tokenizer (Skipped)
+	218 - privacy_filter.forward (Skipped)
+	220 - privacy_filter.npu_forward (Skipped)
+== 2026-12-10T23:29:41+01:00 ctest-model
+status=0
+1/5 Test #216: privacy_filter.unit ..............   Passed    0.11 sec
+2/5 Test #217: privacy_filter.tokenizer .........   Passed    0.90 sec
+3/5 Test #218: privacy_filter.forward ...........   Passed   28.54 sec
+4/5 Test #219: privacy_filter.npu_unit ..........   Passed    0.11 sec
+    Start 220: privacy_filter.npu_forward
+220: Test command: /var/tmp/extension-tests/data/privacy-filter/build/extensions/build/privacy_filter/build/privacy_filter_npu_forward_test "/var/tmp/extension-tests/privacy-filter-gufo-extension/tests/fixtures/reference"
+220: fp32: max|dlogp| 0, argmax diff 0/7529, spans equal 23/23, fixtures 5/5, router diff 0/30336, 2.8 s
+220: q8: max|dlogp| 12.3, argmax diff 7/7529, spans equal 21/23, fixtures 5/5, router diff 1444/30336, 2.7 s
+220: q8x2: max|dlogp| 4.77, argmax diff 0/7529, spans equal 23/23, fixtures 5/5, router diff 9/30336, 4.1 s
+220: bfp16: max|dlogp| 6.28, argmax diff 2/7529, spans equal 21/23, fixtures 5/5, router diff 1888/30336, 5.6 s
+220: privacy_filter.npu_forward: all checks passed
+5/5 Test #220: privacy_filter.npu_forward .......   Passed   23.96 sec
+The following tests passed:
+	privacy_filter.npu_forward
+100% tests passed out of 5
+== 2026-12-10T23:30:35+01:00 serve-smoke
+status=0
+decide --npu exit=1 message=1
+serve decision --npu exit=1 message=1
+decide exit=0 seconds=0.767
+serve ready=1 seconds=1.080
+redacted http=200
+empty http=200
+unknown-field http=400
+bad-mode http=400
+no-text http=400
+== 2026-12-10T23:30:38+01:00 plan-stats spy-packed window 128
+status=0
+26 rows, 112956 tokens, 53.05 s in Predict (2129 tokens/s)
+{"kind": "extension", "backend": "cpu", "number_format": "fp32", "set": "spy-packed", "threads": 16, "window": 128, "seconds": 54.7, "argv": ["/var/tmp/extension-tests/data/privacy-filter/build/extensions/build/privacy_filter/build/privacy_filter_eval", "--model", "/opt/models/weights/gufoext-privacy-filter", "--cases", "/var/tmp/extension-tests/data/privacy-filter/cases/spy-packed.jsonl", "--out", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w128/spy-packed.00000.jsonl", "--log-probs", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w128/spy-packed.00000.f32", "--backend", "cpu", "--number-format", "fp32", "--threads", "16", "--window", "128", "--router-stats", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w128/spy-packed.00000.router.json", "--plan-stats", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w128/spy-packed.00000.plan.json"], "host": "compute-host"}
+== 2026-12-10T23:31:32+01:00 plan-stats spy-packed window 512
+status=0
+26 rows, 112956 tokens, 33.70 s in Predict (3352 tokens/s)
+{"kind": "extension", "backend": "cpu", "number_format": "fp32", "set": "spy-packed", "threads": 16, "window": 512, "seconds": 34.7, "argv": ["/var/tmp/extension-tests/data/privacy-filter/build/extensions/build/privacy_filter/build/privacy_filter_eval", "--model", "/opt/models/weights/gufoext-privacy-filter", "--cases", "/var/tmp/extension-tests/data/privacy-filter/cases/spy-packed.jsonl", "--out", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w512/spy-packed.00000.jsonl", "--log-probs", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w512/spy-packed.00000.f32", "--backend", "cpu", "--number-format", "fp32", "--threads", "16", "--window", "512", "--router-stats", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w512/spy-packed.00000.router.json", "--plan-stats", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w512/spy-packed.00000.plan.json"], "host": "compute-host"}
+== 2026-12-10T23:32:07+01:00 plan-stats spy-packed window 4096
+status=0
+26 rows, 112956 tokens, 27.74 s in Predict (4073 tokens/s)
+{"kind": "extension", "backend": "cpu", "number_format": "fp32", "set": "spy-packed", "threads": 16, "window": 4096, "seconds": 28.6, "argv": ["/var/tmp/extension-tests/data/privacy-filter/build/extensions/build/privacy_filter/build/privacy_filter_eval", "--model", "/opt/models/weights/gufoext-privacy-filter", "--cases", "/var/tmp/extension-tests/data/privacy-filter/cases/spy-packed.jsonl", "--out", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w4096/spy-packed.00000.jsonl", "--log-probs", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w4096/spy-packed.00000.f32", "--backend", "cpu", "--number-format", "fp32", "--threads", "16", "--window", "4096", "--router-stats", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w4096/spy-packed.00000.router.json", "--plan-stats", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w4096/spy-packed.00000.plan.json"], "host": "compute-host"}
+== 2026-12-10T23:32:36+01:00 plan-stats fixtures window 4096
+status=0
+{"kind": "extension", "backend": "cpu", "number_format": "fp32", "set": "fixtures", "threads": 16, "window": 4096, "seconds": 0.9, "argv": ["/var/tmp/extension-tests/data/privacy-filter/build/extensions/build/privacy_filter/build/privacy_filter_eval", "--model", "/opt/models/weights/gufoext-privacy-filter", "--cases", "/var/tmp/extension-tests/data/privacy-filter/cases/fixtures.jsonl", "--out", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-natural/fixtures.00000.jsonl", "--log-probs", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-natural/fixtures.00000.f32", "--backend", "cpu", "--number-format", "fp32", "--threads", "16", "--window", "4096", "--router-stats", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-natural/fixtures.00000.router.json", "--plan-stats", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-natural/fixtures.00000.plan.json"], "host": "compute-host"}
+== 2026-12-10T23:32:37+01:00 plan-stats pii300k window 4096
+status=0
+{"kind": "extension", "backend": "cpu", "number_format": "fp32", "set": "pii300k", "threads": 16, "window": 4096, "seconds": 16.5, "argv": ["/var/tmp/extension-tests/data/privacy-filter/build/extensions/build/privacy_filter/build/privacy_filter_eval", "--model", "/opt/models/weights/gufoext-privacy-filter", "--cases", "/var/tmp/extension-tests/data/privacy-filter/cases/pii300k.jsonl", "--out", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-natural/pii300k.00000.jsonl", "--log-probs", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-natural/pii300k.00000.f32", "--backend", "cpu", "--number-format", "fp32", "--threads", "16", "--window", "4096", "--router-stats", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-natural/pii300k.00000.router.json", "--plan-stats", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-natural/pii300k.00000.plan.json"], "host": "compute-host"}
+== 2026-12-10T23:32:53+01:00 plan-stats spy window 4096
+status=0
+{"kind": "extension", "backend": "cpu", "number_format": "fp32", "set": "spy", "threads": 16, "window": 4096, "seconds": 32.3, "argv": ["/var/tmp/extension-tests/data/privacy-filter/build/extensions/build/privacy_filter/build/privacy_filter_eval", "--model", "/opt/models/weights/gufoext-privacy-filter", "--cases", "/var/tmp/extension-tests/data/privacy-filter/cases/spy.jsonl", "--out", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-natural/spy.00000.jsonl", "--log-probs", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-natural/spy.00000.f32", "--backend", "cpu", "--number-format", "fp32", "--threads", "16", "--window", "4096", "--router-stats", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-natural/spy.00000.router.json", "--plan-stats", "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-natural/spy.00000.plan.json"], "host": "compute-host"}
+== 2026-12-10T23:33:26+01:00 emulated bfp16 fixtures
+status=0
+loaded npu-emulated/bfp16 in 0.14 s
+5 rows, 145 tokens, 0.28 s in Predict (525 tokens/s)
+== 2026-12-10T23:33:27+01:00 emulated bfp16 pii300k
+status=0
+loaded npu-emulated/bfp16 in 0.15 s
+300 rows, 33705 tokens, 31.87 s in Predict (1058 tokens/s)
+== 2026-12-10T23:34:00+01:00 emulated bfp16 spy
+status=0
+loaded npu-emulated/bfp16 in 0.44 s
+200 rows, 112949 tokens, 87.33 s in Predict (1293 tokens/s)
+== 2026-12-10T23:35:29+01:00 emulated bfp16 adversarial
+status=0
+loaded npu-emulated/bfp16 in 0.17 s
+40 rows, 153626 tokens, 131.92 s in Predict (1165 tokens/s)
+== 2026-12-10T23:37:42+01:00 emulated q8x2 fixtures
+status=0
+loaded npu-emulated/q8x2 in 1.18 s
+5 rows, 145 tokens, 0.24 s in Predict (605 tokens/s)
+== 2026-12-10T23:37:44+01:00 emulated q8x2 pii300k
+status=0
+loaded npu-emulated/q8x2 in 1.18 s
+300 rows, 33705 tokens, 28.37 s in Predict (1188 tokens/s)
+== 2026-12-10T23:38:15+01:00 emulated q8x2 spy
+status=0
+loaded npu-emulated/q8x2 in 1.18 s
+200 rows, 112949 tokens, 65.46 s in Predict (1725 tokens/s)
+== 2026-12-10T23:39:23+01:00 emulated q8x2 adversarial
+status=0
+loaded npu-emulated/q8x2 in 1.15 s
+40 rows, 153626 tokens, 75.06 s in Predict (2047 tokens/s)
+== 2026-12-10T23:40:41+01:00 emulated q8 fixtures
+status=0
+loaded npu-emulated/q8 in 0.42 s
+5 rows, 145 tokens, 0.10 s in Predict (1505 tokens/s)
+== 2026-12-10T23:40:42+01:00 emulated q8 pii300k
+status=0
+loaded npu-emulated/q8 in 0.48 s
+300 rows, 33705 tokens, 12.74 s in Predict (2646 tokens/s)
+== 2026-12-10T23:40:56+01:00 emulated q8 spy
+status=0
+loaded npu-emulated/q8 in 0.43 s
+200 rows, 112949 tokens, 29.93 s in Predict (3774 tokens/s)
+== 2026-12-10T23:41:27+01:00 emulated q8 adversarial
+status=0
+loaded npu-emulated/q8 in 0.43 s
+40 rows, 153626 tokens, 50.58 s in Predict (3037 tokens/s)
+== 2026-12-10T23:42:18+01:00 done

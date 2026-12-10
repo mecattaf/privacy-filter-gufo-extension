@@ -1,0 +1,1 @@
+{"schema_version":1,"summary":{"output_mode":"redacted","span_count":1,"by_label":{"redacted":1},"decoded_mismatch":false},"text":"Email jane.doe@example.com today.","detected_spans":[{"label":"redacted","start":6,"end":26,"text":"jane.doe@example.com","placeholder":"<REDACTED>","byte_start":6,"byte_end":26}],"redacted_text":"Email <REDACTED> today.","model":"privacy-filter"}
