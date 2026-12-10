@@ -140,6 +140,14 @@ GUFO_EXTENSIONS_DIR=$STORE tools/eval/service_check.sh gufo $MODEL \
   $D/cases/adversarial.jsonl $D/service
 # 7. Router rows per expert (the extension run writes *.router.json).
 python3 -I tools/eval/router_summary.py $D/ext-cpu-fp32 --out router-summary.json
+# 8. Diagnostic for rows whose log-probabilities differ by more than 1e-3:
+#    where the backend's top-4 experts first differ from opf's, and opf's
+#    router margin there (CASES holds those rows; single-window rows only).
+$BUILD/privacy_filter_eval --model $MODEL --cases $CASES --out $D/flips/ext.jsonl \
+  --router-choices $D/flips/ext-choices.jsonl
+python3 -I tools/eval/router_margins.py --choices $D spy ID... > $D/flips/opf-choices.jsonl
+python3 -I tools/eval/router_flips.py $D/flips/opf-choices.jsonl $D/flips/ext-choices.jsonl \
+  --out router-flips.json
 ```
 
 `frozen_eval.py expand` also writes `spy-packed.jsonl`: the SPY rows joined

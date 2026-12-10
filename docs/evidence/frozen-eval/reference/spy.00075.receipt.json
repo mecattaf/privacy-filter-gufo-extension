@@ -1,0 +1,26 @@
+{
+ "kind": "reference",
+ "runtime": "opf",
+ "opf_commit": "f7f00ca7fb869683eb732c010299d901457f19c3",
+ "number_format": "fp32",
+ "checkpoint": "/var/tmp/extension-tests/data/privacy-filter/ckpt-fp32",
+ "set": "spy",
+ "start": 75,
+ "rows": 25,
+ "threads": 16,
+ "torch": "2.14.1",
+ "numpy": "2.5.3",
+ "host": "compute-host",
+ "load_seconds": 1.4,
+ "seconds": 628.3,
+ "memo": {
+  "hits": 0,
+  "misses": 25,
+  "verify_max_abs": null
+ },
+ "gpu_visibility": {
+  "HIP_VISIBLE_DEVICES": "",
+  "ROCR_VISIBLE_DEVICES": "",
+  "CUDA_VISIBLE_DEVICES": ""
+ }
+}

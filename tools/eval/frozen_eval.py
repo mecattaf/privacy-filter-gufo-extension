@@ -431,7 +431,8 @@ def cmd_compare(args) -> int:
         cases = read_jsonl(args.data / "cases" / f"{name}.jsonl")
         s = {"rows": len(cases), "rows_with_reference": sum(c["id"] in ref for c in cases),
              "rows_with_extension": sum(c["id"] in ext for c in cases), "tokens": 0,
-             "id_mismatch_rows": 0, "max_abs_log_prob": 0.0, "argmax_differences": 0,
+             "id_mismatch_rows": 0, "max_abs_log_prob": 0.0, "rows_log_prob_over_1e-3": 0,
+             "argmax_differences": 0,
              "viterbi_label_mismatch_rows": 0, "ref_spans": 0, "matched_spans": 0,
              "ext_only_spans": 0, "result_mismatch_rows": 0, "redacted_text_mismatch_rows": 0,
              "worst_rows": []}
@@ -445,6 +446,7 @@ def cmd_compare(args) -> int:
             if r["tokens"] and e.get("tokens") == r["tokens"]:
                 diff = float(np.abs(r["lp"].astype(np.float64) - e["lp"]).max())
                 s["max_abs_log_prob"] = max(s["max_abs_log_prob"], diff)
+                s["rows_log_prob_over_1e-3"] += diff > 1e-3
                 s["argmax_differences"] += int((r["lp"].argmax(-1) != e["lp"].argmax(-1)).sum())
                 worst.append((diff, case["id"]))
             s["viterbi_label_mismatch_rows"] += r["labels"] != e["labels"]

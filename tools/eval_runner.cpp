@@ -4,7 +4,8 @@
 // tools/eval/frozen_eval.py compares with the opf reference.
 //
 //   privacy_filter_eval --model DIR --cases FILE.jsonl --out OUT.jsonl
-//       [--log-probs OUT.f32] [--router-stats OUT.json] [--tokenize-only]
+//       [--log-probs OUT.f32] [--router-stats OUT.json]
+//       [--router-choices OUT.jsonl] [--tokenize-only]
 //       [--backend cpu] [--number-format fp32] [--threads N] [--window N]
 //
 // Every input line is {"id": ..., "text": ...}. Each output line has id,
@@ -13,7 +14,9 @@
 // --tokenize-only writes ids, byte_starts, byte_ends and round_trips instead.
 // --router-stats records how many token rows each expert received, per layer
 // and per window, through a recording wrapper around the backend (no second
-// forward).
+// forward). --router-choices writes, per row, the chosen experts of every
+// token in every layer and window ({"id", "windows": [[layer][T*k]]}), for
+// locating router flips against another implementation.
 //
 // Backends and number formats: this build has cpu/fp32 only. The switch
 // exists so that an emulated NPU number format or the NPU backend can be
@@ -29,6 +32,7 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "privacy_filter/backend.hpp"
@@ -67,6 +71,12 @@ public:
     pf::ForwardTaps* used = taps ? taps : &local;
     inner_.Forward(ids, logits, used);
     Record(*used, ids.size());
+  }
+
+  void KeepChoices(bool keep) { keep_choices_ = keep; }
+  // Chosen experts per window since the last call: [window][layer][T*k].
+  std::vector<std::vector<std::vector<std::int32_t>>> TakeChoices() {
+    return std::exchange(choices_, {});
   }
 
   Value Stats(std::size_t experts, std::size_t k) const {
@@ -155,6 +165,8 @@ private:
   void Record(const pf::ForwardTaps& taps, std::size_t tokens) {
     if (taps.router_experts.empty())
       return;
+    if (keep_choices_)
+      choices_.push_back(taps.router_experts);
     Window w;
     w.tokens = tokens;
     for (std::size_t l = 0; l < taps.router_experts.size(); ++l) {
@@ -178,6 +190,8 @@ private:
   }
 
   pf::Backend& inner_;
+  bool keep_choices_ = false;
+  std::vector<std::vector<std::vector<std::int32_t>>> choices_;
   std::vector<Window> windows_;
   std::vector<std::vector<std::uint64_t>> totals_;
 };
@@ -192,7 +206,7 @@ Value IntArray(const std::vector<std::int32_t>& v) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string model, cases, out_path, lp_path, router_path;
+  std::string model, cases, out_path, lp_path, router_path, choices_path;
   std::string backend_name = "cpu", format = "fp32";
   std::size_t threads = 0, window = 4096;
   bool tokenize_only = false;
@@ -210,6 +224,7 @@ int main(int argc, char** argv) {
     else if (arg == "--out") out_path = next();
     else if (arg == "--log-probs") lp_path = next();
     else if (arg == "--router-stats") router_path = next();
+    else if (arg == "--router-choices") choices_path = next();
     else if (arg == "--backend") backend_name = next();
     else if (arg == "--number-format") format = next();
     else if (arg == "--threads") threads = std::stoul(next());
@@ -268,6 +283,11 @@ int main(int argc, char** argv) {
     std::ofstream lp;
     if (!lp_path.empty())
       lp.open(lp_path, std::ios::binary);
+    std::ofstream choices;
+    if (!choices_path.empty()) {
+      choices.open(choices_path, std::ios::binary);
+      backend.KeepChoices(true);
+    }
     std::size_t offset = 0, rows = 0, tokens = 0;
     double seconds_total = 0;
     while (std::getline(input, line)) {
@@ -298,6 +318,19 @@ int main(int argc, char** argv) {
         offset += prediction.log_probs.size();
       }
       out << o.dump() << "\n";
+      if (choices) {
+        Value c = Value::object();
+        c["id"] = *row.find("id");
+        Value windows = Value::array();
+        for (const auto& w : backend.TakeChoices()) {
+          Value layers = Value::array();
+          for (const auto& l : w)
+            layers.push_back(IntArray(l));
+          windows.push_back(std::move(layers));
+        }
+        c["windows"] = std::move(windows);
+        choices << c.dump() << "\n";
+      }
       ++rows;
       tokens += prediction.ids.size();
       seconds_total += seconds;
