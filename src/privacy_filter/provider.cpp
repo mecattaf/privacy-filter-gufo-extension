@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Decision provider registration (`gufo decide`, `gufo serve decision`,
 // POST /v1/systemone). Registration shape follows
-// mecattaf/pplx-decider-gufo-extension src/provider.cpp (Apache-2.0).
+// ConjunctionCreature/pplx-decider-gufo-extension src/provider.cpp at
+// ec304ff6 (0.1.1; unchanged in 0.1.2), MIT, Copyright (c) 2026 Conjunction
+// Creature; its notice is in NOTICE.
 #include <algorithm>
 #include <gufo/ext/decision.hpp>
 #include <gufo/ext/generated/privacy_filter_constants.hpp>

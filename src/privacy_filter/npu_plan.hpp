@@ -58,7 +58,7 @@ std::vector<MatrixShape> LayerMatrices(const ModelShapes& shapes);
 enum class Program { kBfp, kQ8 };
 
 // The constants the programs fix (bfp_gemm.cpp:37-50, q8_gemm.cpp:27-34,
-// q8_gemm.hpp:39).
+// q8_gemm.hpp:34).
 struct ProgramLimits {
   static constexpr std::uint64_t kBfpMaxArena = std::uint64_t(512) << 22;  // 2 GiB
   static constexpr std::uint64_t kQ8MaxArena = std::uint64_t(4) << 30;     // 4 GiB

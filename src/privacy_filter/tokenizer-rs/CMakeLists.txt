@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Adapted from mecattaf/hy-memory-gufo-extension src/hymemory/tokenizer-rs/CMakeLists.txt
-# (Apache-2.0); names changed, logic unchanged. See UPSTREAM.md.
+# at 8f420cae (Apache-2.0); names changed. Added here (about 12 lines): the
+# optional PRIVACY_FILTER_CARGO_HOME cache variable, which the crate check
+# reads instead of the environment's CARGO_HOME (and which then skips the
+# environment's crates.io replacement shortcut), and which the cargo command
+# receives as CARGO_HOME. The rest of the logic is unchanged. See UPSTREAM.md.
 # Parent: add_subdirectory(src/privacy_filter/tokenizer-rs), then link
 # privacy_filter_hf_tokenizer together with tokenizer.cpp and gufo_ext_runtime.
 # Prepare Cargo.lock dependencies explicitly before configure (or set

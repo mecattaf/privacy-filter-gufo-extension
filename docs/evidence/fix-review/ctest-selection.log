@@ -1,0 +1,29 @@
+== ctest -N -LE gpu
+  Test #216: privacy_filter.unit
+  Test #217: privacy_filter.tokenizer
+  Test #218: privacy_filter.forward
+  Test #219: privacy_filter.npu_unit
+  Test #220: privacy_filter.npu_forward
+  Test #221: privacy_filter.npu_device
+Total Tests: 6
+== ctest -N -L cpu
+  Test #216: privacy_filter.unit
+  Test #217: privacy_filter.tokenizer
+  Test #218: privacy_filter.forward
+  Test #219: privacy_filter.npu_unit
+  Test #220: privacy_filter.npu_forward
+Total Tests: 5
+== ctest -N -L cpu -LE gpu|hip|npu
+  Test #216: privacy_filter.unit
+  Test #217: privacy_filter.tokenizer
+  Test #218: privacy_filter.forward
+  Test #219: privacy_filter.npu_unit
+  Test #220: privacy_filter.npu_forward
+Total Tests: 5
+== ctest -N -LE gpu|hip|npu
+  Test #216: privacy_filter.unit
+  Test #217: privacy_filter.tokenizer
+  Test #218: privacy_filter.forward
+  Test #219: privacy_filter.npu_unit
+  Test #220: privacy_filter.npu_forward
+Total Tests: 5

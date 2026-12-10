@@ -45,7 +45,7 @@ windows) against `opf` @ `f7f00ca7` in FP32 on the CPU.
 | 3 | Redacted text byte-identical (a) | 5 of 5 (complete output identical in 5 of 5) | 100% | **pass** (cpu-tested) |
 | 4 | Span F1 on (b), sanity | 0.920 typed, 0.924 untyped (gold as given); 0.925 / 0.930 with adjacent gold spans merged; card 0.926 | none (design proposal: within 0.01) | reported; within 0.01 (cpu-tested) |
 | 6 | Service: 8 concurrent = sequential; 131,072 characters windowed, no crash, RSS < 4 GiB | 24/24 equal; HTTP 200 in 22.1 s, 56,263 tokens in 14 windows; peak RSS 3.28 GiB | all equal; < 4 GiB | **pass** (measured) |
-| 5 | Q8 experts | no Q8 path exists | - | not applicable |
+| 5 | Q8 experts: span-recall drop on (b), changes on (a) | emulated only, section 6: q8 -0.07 point, q8x2 0; no fixture span changes in either | <= 0.5 point; 0 | **pass, emulated only** (section 6; not run on a device) |
 
 Per set:
 
@@ -253,9 +253,10 @@ PII-Masking-300k is 3 of 1,471 gold spans, -0.22 on SPY 3 of 1,358. Rows
 whose spans changed: bfp16 7 of 300 and 19 of 200, q8 7 and 17, q8x2 none.
 Every changed row also changes the redacted text. Typed precision moves by
 at most +0.07 point in any format. The largest log-probability differences
-(4.6 to 21 per set and format, including q8x2, whose argmax differs on 7
-SPY tokens only and which changes no Viterbi label or span) were not traced
-per token here; as in section 1 they are expected in labels the model rules
+(0.008 to 21 per set and format: 0.008 for q8x2 on the fixtures, 4.6 or more
+in every other set and format, q8x2 included, whose argmax differs on 7 SPY
+tokens only and which changes no Viterbi label or span) were not traced per
+token here; as in section 1 they are expected in labels the model rules
 out.
 
 **Default format: bfp16.** All three formats pass the gate. q8x2 is the

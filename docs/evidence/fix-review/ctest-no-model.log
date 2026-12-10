@@ -1,0 +1,31 @@
+Test project /var/tmp/extension-tests/data/privacy-filter/build
+    Start 216: privacy_filter.unit
+1/5 Test #216: privacy_filter.unit ..............   Passed    0.13 sec
+    Start 217: privacy_filter.tokenizer
+2/5 Test #217: privacy_filter.tokenizer .........***Skipped   0.07 sec
+    Start 218: privacy_filter.forward
+3/5 Test #218: privacy_filter.forward ...........***Skipped   0.07 sec
+    Start 219: privacy_filter.npu_unit
+4/5 Test #219: privacy_filter.npu_unit ..........   Passed    0.13 sec
+    Start 220: privacy_filter.npu_forward
+5/5 Test #220: privacy_filter.npu_forward .......***Skipped   0.07 sec
+
+100% tests passed out of 5
+
+Label Time Summary:
+cpu               =   0.47 sec*proc (5 tests)
+emulation         =   0.07 sec*proc (1 test)
+external-model    =   0.21 sec*proc (3 tests)
+forward           =   0.14 sec*proc (2 tests)
+plan              =   0.13 sec*proc (1 test)
+privacy_filter    =   0.47 sec*proc (5 tests)
+slow              =   0.14 sec*proc (2 tests)
+tokenizer         =   0.07 sec*proc (1 test)
+unit              =   0.26 sec*proc (2 tests)
+
+Total Test time (real) =   0.48 sec
+
+The following tests did not run:
+	217 - privacy_filter.tokenizer (Skipped)
+	218 - privacy_filter.forward (Skipped)
+	220 - privacy_filter.npu_forward (Skipped)

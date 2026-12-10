@@ -6,10 +6,13 @@
 // directory capture_reference.py wrote: argv[1] (ctest passes the committed
 // tests/fixtures/reference), or GUFO_PRIVACY_FILTER_REFERENCE to use another
 // capture. Optional: GUFO_PRIVACY_FILTER_THREADS, GUFO_PRIVACY_FILTER_REPORT
-// (path of a JSON report to write).
+// (path of a JSON report to write). Besides the end-to-end gates it checks
+// each layer tap and the router weights against opf, and the two biases
+// (score.bias zero, router.bias present and non-zero) in the checkpoint.
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -36,6 +39,18 @@ using pf::testing::Check;
 namespace {
 
 constexpr double kLogProbGate = 1e-3;  // designs/privacy.md section 7, gate 2
+// Layer taps (embedding, after attention, after the experts, final norm):
+// max abs difference over the opf tap's largest magnitude. The residual
+// stream grows from about 1e2 in layer 0 to 2.5e4 in layer 7, so one
+// absolute bound would either trip on float32 rounding late or be loose
+// early. Worst in docs/evidence/forward-report.json: 7.0e-6 (final norm),
+// 4.4e-6 (layer 7); 1e-4 leaves at least 14 times that and locates a
+// regression at its layer.
+constexpr double kTapRelativeGate = 1e-4;
+// Router softmax weights of the four chosen experts, absolute (values in
+// [0, 1]). Worst measured 9e-7. router.bias (up to 1.10 per layer) enters
+// these logits, so a router that dropped it would fail here.
+constexpr double kRouterWeightGate = 1e-4;
 
 class Tensors {
 public:
@@ -79,6 +94,20 @@ double MaxAbs(const std::vector<float>& a) {
   for (const auto v : a)
     m = std::max(m, std::fabs(static_cast<double>(v)));
   return m;
+}
+
+// Max abs difference over the reference's largest magnitude (at least 1).
+double RelativeDiff(const std::vector<float>& got, const std::vector<float>& want) {
+  return MaxAbsDiff(got, want) / std::max(1.0, MaxAbs(want));
+}
+
+std::vector<float> Bf16ToFloat(const std::vector<std::uint16_t>& bits) {
+  std::vector<float> out(bits.size());
+  for (std::size_t i = 0; i < bits.size(); ++i) {
+    const std::uint32_t word = static_cast<std::uint32_t>(bits[i]) << 16;
+    std::memcpy(&out[i], &word, sizeof(word));
+  }
+  return out;
 }
 
 std::vector<int> Ints(const Value& array) {
@@ -151,6 +180,38 @@ int main(int argc, char** argv) {
                                  std::chrono::steady_clock::now() - load_start)
                                  .count();
     report["threads"] = threads;
+
+    // The two biases opf and the HF layout treat differently. opf's
+    // unembedding has no bias and the HF conversion adds score.bias as zeros
+    // (docs/MODEL-CONTRACT.md): it must be zero, or the backends, which add
+    // it, would leave opf. router.bias is opf's gate.bias: it must be present
+    // and non-zero, so the router-weight check below exercises it.
+    {
+      const Tensors weights(files.directory() / "model.safetensors");
+      Check(weights.Has("score.bias"), "model has score.bias");
+      if (weights.Has("score.bias")) {
+        const double score_bias =
+            MaxAbs(Bf16ToFloat(weights.Get<std::uint16_t>("score.bias")));
+        report["score_bias_max_abs"] = score_bias;
+        Check(score_bias == 0.0, "score.bias is zero (opf has no unembedding bias)");
+      }
+      Value router_bias = Value::array();
+      double router_bias_max = 0.0;
+      for (std::size_t l = 0; l < files.config().layers; ++l) {
+        const std::string name =
+            "model.layers." + std::to_string(l) + ".mlp.router.bias";
+        if (!weights.Has(name)) {
+          Check(false, "model has " + name);
+          continue;
+        }
+        const double m = MaxAbs(Bf16ToFloat(weights.Get<std::uint16_t>(name)));
+        router_bias.push_back(m);
+        router_bias_max = std::max(router_bias_max, m);
+      }
+      report["router_bias_max_abs"] = std::move(router_bias);
+      Check(router_bias_max > 0.0,
+            "router.bias is non-zero (the router-weight check tests it)");
+    }
 
     double worst_lp = 0.0;
     std::size_t tokens_total = 0, argmax_diff = 0, label_diff_cases = 0,
@@ -231,7 +292,14 @@ int main(int argc, char** argv) {
       std::vector<float> logits;
       backend->Forward(ids, &logits, &taps);
       Value t = Value::object();
-      t["embedding"] = MaxAbsDiff(taps.embedding, tensors.Get<float>(prefix + "embedding"));
+      const auto check_tap = [&](const std::string& what, double relative) {
+        Check(relative <= kTapRelativeGate,
+              id + ": " + what + " within 1e-4 of opf FP32 (relative to the "
+              "tap's largest magnitude)");
+      };
+      const auto embedding = tensors.Get<float>(prefix + "embedding");
+      t["embedding"] = MaxAbsDiff(taps.embedding, embedding);
+      check_tap("embedding", RelativeDiff(taps.embedding, embedding));
       Value layers = Value::array();
       for (std::size_t l = 0; l < taps.after_attention.size(); ++l) {
         const std::string p = prefix + "layer" + std::to_string(l) + ".";
@@ -239,22 +307,34 @@ int main(int argc, char** argv) {
         const auto mlp = tensors.Get<float>(p + "after_mlp");
         const auto experts = tensors.Get<std::int32_t>(p + "router_experts");
         const auto weights = tensors.Get<float>(p + "router_weights");
+        const std::string where = "layer " + std::to_string(l);
         Value layer = Value::object();
         layer["after_attention_max_abs"] = MaxAbsDiff(taps.after_attention[l], attn);
         layer["after_attention_ref_max"] = MaxAbs(attn);
         layer["after_mlp_max_abs"] = MaxAbsDiff(taps.after_mlp[l], mlp);
         layer["after_mlp_ref_max"] = MaxAbs(mlp);
+        const double attn_rel = RelativeDiff(taps.after_attention[l], attn);
+        const double mlp_rel = RelativeDiff(taps.after_mlp[l], mlp);
+        layer["after_attention_relative"] = attn_rel;
+        layer["after_mlp_relative"] = mlp_rel;
+        check_tap(where + " after attention", attn_rel);
+        check_tap(where + " after the experts", mlp_rel);
         std::size_t expert_diff = 0;
         for (std::size_t i = 0; i < experts.size(); ++i)
           expert_diff += experts[i] != taps.router_experts[l][i];
         layer["router_expert_differences"] = expert_diff;
-        layer["router_weight_max_abs"] = MaxAbsDiff(taps.router_weights[l], weights);
-        Check(expert_diff == 0, id + ": router choices equal opf in layer " +
-                                    std::to_string(l));
+        const double weight_diff = MaxAbsDiff(taps.router_weights[l], weights);
+        layer["router_weight_max_abs"] = weight_diff;
+        Check(expert_diff == 0, id + ": router choices equal opf in " + where);
+        Check(weight_diff <= kRouterWeightGate,
+              id + ": router weights within 1e-4 of opf in " + where);
         layers.push_back(std::move(layer));
       }
       t["layers"] = std::move(layers);
-      t["final_norm"] = MaxAbsDiff(taps.final_norm, tensors.Get<float>(prefix + "final_norm"));
+      const auto final_norm = tensors.Get<float>(prefix + "final_norm");
+      t["final_norm"] = MaxAbsDiff(taps.final_norm, final_norm);
+      t["final_norm_relative"] = RelativeDiff(taps.final_norm, final_norm);
+      check_tap("final norm", RelativeDiff(taps.final_norm, final_norm));
       taps_report[id] = std::move(t);
     }
 

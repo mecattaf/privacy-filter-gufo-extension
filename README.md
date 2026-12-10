@@ -59,6 +59,9 @@ Nothing was run on a GPU or an NPU.
 
 ## Use
 
+The repository is private for now, so installing by URL fails: install from
+a local clone instead (`gufo extension install /path/to/privacy-filter-gufo-extension`).
+
 ```sh
 gufo extension install https://github.com/mecattaf/privacy-filter-gufo-extension
 gufo decide --model /path/to/privacy-filter --request request.json
@@ -110,9 +113,11 @@ ctest -R '^privacy_filter\.' -L cpu
   bridge against tiktoken o200k_base ids and opf's character offsets.
   Needs `GUFO_PRIVACY_FILTER_MODEL`.
 - `privacy_filter.forward`: the CPU backend and whole pipeline against opf
-  FP32 (log-probabilities within 1e-3, identical labels, spans and output),
-  layer taps and router choices. Needs `GUFO_PRIVACY_FILTER_MODEL`; the
-  opf capture it compares with is committed in `tests/fixtures/reference`
+  FP32 (log-probabilities within 1e-3, identical labels, spans and output);
+  per layer, the taps within 1e-4 of the tap's largest magnitude, identical
+  router choices and router weights within 1e-4; `score.bias` zero and
+  `router.bias` non-zero in the checkpoint. Needs
+  `GUFO_PRIVACY_FILTER_MODEL`; the opf capture it compares with is committed in `tests/fixtures/reference`
   (written by `tools/reference/capture_reference.py`;
   `GUFO_PRIVACY_FILTER_REFERENCE` selects another capture).
 - `privacy_filter.npu_unit`: the NPU number formats against

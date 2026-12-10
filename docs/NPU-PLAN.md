@@ -1,6 +1,6 @@
 # NPU backend: placement, plan arithmetic, emulation
 
-Updated 2026-12-10. Evidence labels as in [STATUS.md](STATUS.md). **Nothing
+Updated 2026-12-11. Evidence labels as in [STATUS.md](STATUS.md). **Nothing
 here has run on an NPU.** The machine this was built on (compute-host)
 has no XDNA device node (`/sys/class/accel` is empty, there is no
 `/dev/accel`), and no step of this work opened an NPU or GPU. Everything
@@ -97,10 +97,17 @@ as laid out they need 3.375 GiB against the 2 GiB limit
 (`bfp_gemm.cpp:49`, checked in `Open` at `:807`). Proposed split, and what
 `gemm_device.cpp` implements from `npu::PlanArena`: **two BfpGemm instances
 of four layers each (1.70 GiB arenas)**, each with its own staging. Costs,
-not measured: 780 MiB more pinned memory, two hardware contexts, and a
-switch between the instances twice per forward (layers 3 to 4, and 7 to 0
-of the next window); `docs/internal/npu.md` gives 2 to 3 ms per context
-switch (assumed to apply here). Alternatives not taken: Q8Gemm fits one
+not measured: 780 MiB more pinned memory, up to four hardware contexts,
+and a switch between the instances twice per forward (layers 3 to 4, and 7
+to 0 of the next window); `docs/internal/npu.md` gives 2 to 3 ms per context
+switch (assumed to apply here). Up to four because each `BfpGemm::Open`
+loads `bfpgemm` and, when it is installed, `bfpgemm_s`
+(`bfp_gemm.cpp:788-799`; Gufo 0.41.0 installs both,
+`cmake/GufoNpuDesignList.cmake:12`), and each `Program::Load` creates its
+own `xrt::hw_context` (`xrt_backend.cpp:101`): two instances hold up to
+four contexts at once. Whether the driver accepts four at once, alone or
+beside another NPU user, is not known here; `docs/HARDWARE.md` N1 records
+it. Alternatives not taken: Q8Gemm fits one
 arena in either Q8 format but suits the expert calls less (section 5); a
 bfp16 layout without the 1,024-output padding would need a new design.
 

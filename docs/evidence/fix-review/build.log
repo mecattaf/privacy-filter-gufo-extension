@@ -1,0 +1,52 @@
+intree.sh: building gufo_privacy_filter privacy_filter_unit_test privacy_filter_tokenizer_test privacy_filter_forward_test privacy_filter_npu_unit_test privacy_filter_npu_forward_test privacy_filter_probe privacy_filter_eval with -j16
+[0/2] Re-checking globbed directories...
+[1/2] Re-running CMake...
+-- gufo: compiling C and CXX through /nix/store/j0yrxqvaka4xky3xca88jbnwzbp42lil-ccache-4.14.1/bin/ccache
+-- gufo: unshipped discovered extension privacy_filter
+-- gufo: extension mode=discovery; included=[deepseek41flash;embedding_gemma2;inkling2;loom;minimax_h3;privacy_filter;qwen;qwen38_flash_next;qwen3_asr;qwen3_reranker;qwen3_tts;qwen4_35b_a3b;qwen_image_21]; excluded=[]
+-- gufo: HIP target gfx1151
+-- loom: Loom runtime from pkg-config: /nix/store/19cqklv7c039mcxgp7fb4rd9shw0hia4-loom-runtime-0.3.0/lib/libloom_text_embed.so
+-- Configuring done (1.4s)
+-- Generating done (0.5s)
+-- Build files have been written to: /var/tmp/extension-tests/data/privacy-filter/build
+[0/4] Re-checking globbed directories...
+[1/37] Building the Rust components (checked)
+    Finished `checked` profile [optimized + debuginfo] target(s) in 0.06s
+[2/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_forward_test.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/npu_plan.cpp.o
+[3/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_probe.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/npu_plan.cpp.o
+[4/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_npu_forward_test.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/npu_plan.cpp.o
+[5/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_npu_unit_test.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/npu_plan.cpp.o
+[6/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/npu_plan.cpp.o
+[7/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_forward_test.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/gemm_device.cpp.o
+[8/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/gemm_device.cpp.o
+[9/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/npu_backend.cpp.o
+[10/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_npu_forward_test.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/gemm_device.cpp.o
+[11/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_npu_unit_test.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/tests/npu_unit_test.cpp.o
+[12/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_eval.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/npu_plan.cpp.o
+[13/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_eval.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/gemm_device.cpp.o
+[14/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_eval.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/npu_backend.cpp.o
+[15/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/gemm_emulated.cpp.o
+[16/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_npu_forward_test.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/gemm_emulated.cpp.o
+[17/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_forward_test.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/gemm_emulated.cpp.o
+[18/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_npu_forward_test.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/npu_backend.cpp.o
+[19/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_forward_test.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/npu_backend.cpp.o
+[20/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_probe.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/gemm_device.cpp.o
+[21/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_probe.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/gemm_emulated.cpp.o
+[22/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_eval.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/gemm_emulated.cpp.o
+[23/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_probe.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/npu_backend.cpp.o
+[24/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_eval.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/tools/eval_runner.cpp.o
+[25/35] Linking CXX executable extensions/build/privacy_filter/build/privacy_filter_npu_unit_test
+[26/35] Linking CXX executable extensions/build/privacy_filter/build/privacy_filter_npu_forward_test
+[27/35] Linking CXX executable extensions/build/privacy_filter/build/privacy_filter_eval
+[28/35] Linking CXX executable extensions/build/privacy_filter/build/privacy_filter_probe
+[29/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/src/privacy_filter/provider.cpp.o
+[30/35] Linking CXX static library extensions/build/privacy_filter/build/libgufo_privacy_filter.a
+[31/35] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/privacy_filter_forward_test.dir/var/tmp/extension-tests/privacy-filter-gufo-extension/tests/forward_test.cpp.o
+[32/35] Linking CXX executable extensions/build/privacy_filter/build/privacy_filter_forward_test
+intree.sh: build status=0 in 7 s
+  Hits:            2330 / 3328 (70.01%)
+  Misses:           998 / 3328 (29.99%)
+  Cache size (GB):  0.5 /  6.0 ( 8.40%)
+  Hits:            2330 / 3328 (70.01%)
+  Misses:           998 / 3328 (29.99%)
+intree.sh: cgroup /user.slice/app.slice/run-p573217-i25706284.scope memory.peak=1201491968 bytes

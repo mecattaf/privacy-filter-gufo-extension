@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-10. Evidence labels: **written** (code exists, not
+Updated 2026-12-11. Evidence labels: **written** (code exists, not
 compiled), **compiled**, **cpu-tested** (run on CPU, result observed),
 **reference-captured** (output of the official runtime recorded),
 **measured**, **emulated (format-level), not device** (NPU number formats
@@ -140,7 +140,7 @@ build host has no XDNA device. One more label here: **emulated
 | Format emulation | done | cpu-tested: `privacy_filter.npu_unit` (format error against double: q8 6.0e-4 to 8.5e-4, q8x2 1.2e-5 to 2.2e-5, bfp16 1.2e-3 to 1.6e-3; the bfp encoder equals Gufo's `EncodeBfp16Block`), `privacy_filter.npu_forward` (fp32 variant bit-identical to the CPU backend with identical routing; each format at least 99% argmax agreement on 23 cases, fixture spans kept) |
 | Frozen eval, three formats | done | emulated (format-level), not device: all pass the proposed gate. bfp16 99.0% of spans equal to FP32 on (b)+(c), recall -0.20 / -0.22 point; q8x2 100%, 0 / 0; q8 99.2%, -0.07 / 0; no fixture span changes (QUALITY.md section 6) |
 | Default format | bfp16 | from the table and the plan: all pass the gate, only BfpGemm suits the expert calls; q8x2 selectable as the exact alternative |
-| ctest | pass | cpu-tested: 5/5 (`unit`, `tokenizer`, `forward`, `npu_unit`, `npu_forward`) with the model; without it `unit` and `npu_unit` pass and the three model tests skip. `privacy_filter.npu_device` (label `npu`) is not run |
+| ctest | pass | cpu-tested: 5/5 (`unit`, `tokenizer`, `forward`, `npu_unit`, `npu_forward`) with the model; without it `unit` and `npu_unit` pass and the three model tests skip. `privacy_filter.npu_device` (label `npu`) is not run. Select CPU tests with `ctest -L cpu -LE 'gpu\|hip\|npu' -R '^privacy_filter\.'` (or `-L cpu`): `-LE gpu` alone selects 6 tests, the sixth being `privacy_filter.npu_device` (labels `npu`, `hardware`), so no CPU-only checklist may use it (measured with `ctest -N`, `evidence/fix-review/ctest-selection.log`). Re-run at the fix round: 5/5 again (below) |
 | HARDWARE.md | written | four device checks with commands and gates: probe and upload, one-layer numerics, full parity and recall gate, tokens/s |
 | Registry readiness | done, not submitted | measured: REVIEW.md checklist; clean clone of `d5cd37b` installed with networking off (0 warnings, 23 s), digest `sha256:2a6cee09...` equal to `registry.py digest`; with an empty Cargo home the install stops at configure with the `cargo fetch --locked` command; `registry/privacy_filter.json` re-pinned to `d5cd37b`, `api_version >= 0.3.76`, passes the registry's entry validation |
 
@@ -149,8 +149,10 @@ Findings for the owner, not acted on beyond what is said:
 - The bfp16 expert weights need 3.375 GiB as BfpGemm lays them out, against
   its 2 GiB arena limit (the brief's 1.32 GiB estimate ignores padding).
   Implemented split: two BfpGemm instances of four layers each, costing
-  780 MiB more pinned memory and two context switches per forward (assumed
-  2 to 3 ms each).
+  780 MiB more pinned memory, up to four hardware contexts (each instance
+  loads `bfpgemm` and `bfpgemm_s`, one context per program; whether the
+  driver accepts four is open, `HARDWARE.md` N1) and two context switches
+  per forward (assumed 2 to 3 ms each).
 - Q8Gemm caches one instruction stream per distinct call list without
   eviction (`q8_gemm.cpp:84`, `:375`); grouped expert Runs have
   data-dependent row counts, so a long-running server's cache would grow
@@ -165,6 +167,34 @@ Findings for the owner, not acted on beyond what is said:
   threshold. Placement stays NPU, as decided.
 - `api_version` raised from `>= 0.3.67` to `>= 0.3.76`: the module now
   includes `<gufo/ext/experimental/npu.hpp>`, which has no API promise.
+
+## Fix round after the verifier's review (2026-12-11)
+
+The single-pass verifier (`exec/results/verify-privacy_filter.json`)
+found one major and seven minor items. All eight are fixed. Logs:
+`docs/evidence/fix-review/`. Nothing here ran on a GPU or an NPU.
+
+| # | Finding | Change | Evidence |
+| --- | --- | --- | --- |
+| 1 (major) | The provider-glue credit named `mecattaf/pplx-decider-gufo-extension` (no such repository), Apache-2.0, at `e03b0ad1` | `NOTICE`, `UPSTREAM.md`, `THIRD_PARTY_NOTICES.md`, the `provider.cpp` header and `REVIEW.md` now name `ConjunctionCreature/pplx-decider-gufo-extension` (the registry's `pplx_decider`), MIT, at `ec304ff66d` (0.1.1, the registry-listed release), and say that `src/provider.cpp` (and `src/runner.cpp`) are unchanged in `e03b0ad1` (0.1.2). `NOTICE` reproduces its MIT licence with "Copyright (c) 2026 Conjunction Creature (conjunctioncreature.com)". `REVIEW.md` lists it among the MIT sources. No code changed | read: the donor clone's `origin`, `LICENSE`, `git log` (`ec304ff` 0.1.1, `e03b0ad` 0.1.2) and `git diff --stat ec304ff e03b0ad` (no change to `src/provider.cpp` or `src/runner.cpp`; `src/provider.cpp` compared byte for byte at both); the registry's `extensions/pplx_decider.json` pins `ec304ff66d123e4a65353a1046555012a98ecbcf`, licence MIT |
+| 2 | `ctest -LE gpu` selects 6 tests, the sixth being `privacy_filter.npu_device` | The ctest row above and the `extension.cmake` comment state the selection: `-L cpu` or `-LE 'gpu\|hip\|npu'`, never `-LE gpu` alone. The labels are unchanged (the device test is correctly `npu`, `hardware`) | measured: `ctest -N` per filter (`ctest-selection.log`) |
+| 3 | `score.bias` and `router.bias` were settled only end to end; the layer taps had no tolerance | `privacy_filter.forward` now checks: every tap (embedding, after attention, after the experts, final norm) within 1e-4 of the opf tap's largest magnitude, per layer; router weights within 1e-4 absolute, per layer; `score.bias` present and zero; every layer's `router.bias` present and the largest non-zero. The taps are relative because the residual stream grows from about 1e2 to 2.5e4 over the 8 layers: an absolute 1e-3 (the verifier's example) would fail on float32 rounding in layer 7 (0.068 measured) | cpu-tested: passes, worst relative tap 7.0e-6 (final norm), 4.4e-6 (layer 7), router weights 8.9e-7, `score.bias` 0, `router.bias` 0.58 to 1.10 per layer (`forward-report.json`). Negative control: two perturbed taps in a copy of the reference fail exactly `opf-sample-1` layer 3 after attention and `unicode-names` layer 5 router weights (`negative-control.log`) |
+| 4 | `NPU-PLAN.md` counted two hardware contexts for the bfp16 split | Up to four: each `BfpGemm::Open` loads `bfpgemm` and, where installed, `bfpgemm_s` (Gufo 0.41.0 installs both), each `Program::Load` creates an `xrt::hw_context`. `HARDWARE.md` N1 now records how many contexts XRT accepted, alone and beside another NPU user | read: `bfp_gemm.cpp:788-799`, `xrt_backend.cpp:101`, `cmake/GufoNpuDesignList.cmake:12` at v0.41.0. Whether the driver accepts four is not known (no device) |
+| 5 | `QUALITY.md` / `EVALUATION.md` said gate 5 had no Q8 path; section 6 gave the largest log-prob differences as 4.6 to 21 | Gate 5 reads "emulated only, section 6" in both (q8 -0.07 point, q8x2 0, no fixture change). The range is 0.008 (q8x2 on the fixtures) to 21 | read: `evidence/privacy-npu/formats.json` (per set and format: bfp16 6.3 to 21.1, q8 4.6 to 20.2, q8x2 0.0084 to 14.8) |
+| 6 | `REVIEW.md` said the extension reads six model files | It pins six and opens four (`config.json`, `model.safetensors`, `tokenizer.json`, `viterbi_calibration.json`); `README.md` and `tokenizer_config.json` are pinned but never opened. Kept pinned: the model card carries the licence | read: every file name the code opens (`model_files.cpp`, `provider.cpp`, `tokenizer-rs/src/lib.rs`) |
+| 7 | `tokenizer-rs/CMakeLists.txt` said "logic unchanged"; `npu_plan.hpp` cited `q8_gemm.hpp:39` | The header names what was added against hy-memory `8f420cae` (the `PRIVACY_FILTER_CARGO_HOME` cache variable, used by the crate check and passed to cargo as `CARGO_HOME`); `UPSTREAM.md` says so too. The cite is `q8_gemm.hpp:34` | read: a name-normalised diff against the donor file; `kMaxArenaBytes` at `q8_gemm.hpp:34` |
+| 8 | README's `Use` started with an install by URL, which fails while the repository is private | One line before it: the repository is private for now, install from a local clone | written |
+
+Build and tests at the fix round (staged working tree, then committed):
+**compiled**: all 8 manifest targets in tree, status 0, 0 warnings
+(`build.log`). **cpu-tested**: `ctest -L cpu -LE 'gpu|hip|npu'` 5/5 with
+the model (`forward` 5.6 s at 16 threads: log-prob max abs 9.7e-5 over
+7,529 tokens, 0 argmax differences, Viterbi labels and complete output
+equal in 23/23, router choices equal in all 8 layers of the 3 tapped
+cases); without the model 2 pass and 3 skip. The frozen evaluation and the
+serve smoke were not re-run: the module's numerics and request handling did
+not change (the module's source edits are comments only: the `provider.cpp`
+header and the `npu_plan.hpp` cite).
 
 ## Observations
 

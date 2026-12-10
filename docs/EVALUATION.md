@@ -98,8 +98,10 @@ Licences and handling:
 
 Span exact match counts every reference span found with the same label,
 start and end, over the union of reference spans and spans only the
-extension produced. Gate 5 of the design (Q8 experts) does not apply: no Q8
-path exists.
+extension produced. Gate 5 of the design (Q8 experts: span-recall drop at
+most 0.5 point on (b), no change on (a)) is emulated only: the q8 and q8x2
+formats were run in a CPU emulation against the FP32 run (`QUALITY.md`
+section 6); no Q8 product has run on a device.
 
 Span F1 follows `opf eval`'s span metric (`opf/_eval/metrics.py`): gold
 character spans are projected onto tokens with `opf`'s own

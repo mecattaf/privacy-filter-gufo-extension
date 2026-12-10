@@ -1,6 +1,6 @@
 # Hardware checks still to run
 
-Updated 2026-12-10. The NPU backend (`docs/NPU-PLAN.md`) is **compiled,
+Updated 2026-12-11. The NPU backend (`docs/NPU-PLAN.md`) is **compiled,
 not run**: the build machine has no XDNA device, and this work opened no NPU
 or GPU. These are the checks that need a machine with an AMD XDNA NPU
 (Strix Halo with the `amdxdna` driver bound: `/sys/class/accel/accel0/device/driver`
@@ -33,9 +33,14 @@ matrices.
 Gate: both commands start without an error; `decide` returns the same four
 spans as the CPU run in `tools/serve_smoke.sh`. Record the load time, the
 process's pinned memory (planned 5.29 GB for bfp16, 3.49 GB for q8x2) and
-whether XRT accepted two BfpGemm contexts at once. If the second instance
-fails to open, that is a finding for the split: try q8x2 (one Q8Gemm arena)
-with `--privacy-filter-npu-format q8x2`.
+how many hardware contexts XRT accepted. The bfp16 split asks for up to
+four: two BfpGemm instances, each loading `bfpgemm` and, where installed,
+`bfpgemm_s`, one `xrt::hw_context` per program (`docs/NPU-PLAN.md`
+section 3). Run N1 twice: once as the only NPU user, and once with another
+NPU user loaded (for example a second `gufo` process serving an NPU model),
+and record in both runs whether all four contexts opened. If a context or
+the second instance fails to open, that is a finding for the split: try
+q8x2 (one Q8Gemm arena, one program) with `--privacy-filter-npu-format q8x2`.
 
 ## N2. One-layer numerics against the CPU and the emulation
 
