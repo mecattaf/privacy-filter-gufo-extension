@@ -142,7 +142,7 @@ build host has no XDNA device. One more label here: **emulated
 | Default format | bfp16 | from the table and the plan: all pass the gate, only BfpGemm suits the expert calls; q8x2 selectable as the exact alternative |
 | ctest | pass | cpu-tested: 5/5 (`unit`, `tokenizer`, `forward`, `npu_unit`, `npu_forward`) with the model; without it `unit` and `npu_unit` pass and the three model tests skip. `privacy_filter.npu_device` (label `npu`) is not run |
 | HARDWARE.md | written | four device checks with commands and gates: probe and upload, one-layer numerics, full parity and recall gate, tokens/s |
-| Registry readiness | done, not submitted | REVIEW.md; registry draft re-pinned (below) |
+| Registry readiness | done, not submitted | measured: REVIEW.md checklist; clean clone of `d5cd37b` installed with networking off (0 warnings, 23 s), digest `sha256:2a6cee09...` equal to `registry.py digest`; with an empty Cargo home the install stops at configure with the `cargo fetch --locked` command; `registry/privacy_filter.json` re-pinned to `d5cd37b`, `api_version >= 0.3.76`, passes the registry's entry validation |
 
 Findings for the owner, not acted on beyond what is said:
 
