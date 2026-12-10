@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Development probe: run the redaction pipeline outside the Gufo host, or
-// time the CPU backend.
+// time a backend.
 //
 //   privacy_filter_probe --model DIR [--threads N] [--window N]
+//       [--backend cpu|npu-emulated|npu] [--number-format FORMAT]
 //       [--text STRING | --jsonl FILE (one {"text": ...} per line)]
 //       [--bench TOKENS [--repeat N]]
+//
+// --backend npu opens the XDNA NPU (docs/HARDWARE.md) and is refused
+// without one; npu-emulated runs the NPU host path with the format emulated
+// on the CPU (FORMAT: fp32, q8, q8x2, bfp16; default bfp16).
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -12,6 +17,8 @@
 #include <fstream>
 #include <gufo/ext/json.hpp>
 #include <iostream>
+#include <memory>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
@@ -25,7 +32,7 @@
 namespace pf = privacy_filter;
 
 int main(int argc, char** argv) {
-  std::string model, text, jsonl;
+  std::string model, text, jsonl, backend_name = "cpu", format = "bfp16";
   std::size_t threads = 0, window = 4096, bench = 0, repeat = 3;
   bool have_text = false;
   for (int i = 1; i < argc; ++i) {
@@ -44,6 +51,8 @@ int main(int argc, char** argv) {
     else if (arg == "--jsonl") jsonl = next();
     else if (arg == "--bench") bench = std::stoul(next());
     else if (arg == "--repeat") repeat = std::stoul(next());
+    else if (arg == "--backend") backend_name = next();
+    else if (arg == "--number-format") format = next();
     else {
       std::fprintf(stderr, "unknown argument %s\n", arg.c_str());
       return 2;
@@ -58,7 +67,21 @@ int main(int argc, char** argv) {
     const pf::ModelFiles files(model);
     const pf::Tokenizer tokenizer(files.directory());
     const auto labels = pf::BuildLabelSpace(files.config().labels);
-    auto backend = pf::CreateCpuBackend(files, {.threads = threads, .max_window = window});
+    std::unique_ptr<pf::Backend> backend;
+    if (backend_name == "cpu") {
+      backend = pf::CreateCpuBackend(files, {.threads = threads, .max_window = window});
+    } else if (backend_name == "npu" || backend_name == "npu-emulated") {
+      const auto parsed = pf::ParseNpuNumberFormat(format);
+      if (!parsed)
+        throw std::invalid_argument("unknown number format " + format);
+      if (backend_name == "npu" && !pf::NpuDevicePresent())
+        throw std::invalid_argument("--backend npu: no AMD XDNA NPU on this machine");
+      backend = pf::CreateNpuBackend(
+          files, {.threads = threads, .max_window = window, .format = *parsed,
+                  .device = backend_name == "npu"});
+    } else {
+      throw std::invalid_argument("--backend must be cpu, npu-emulated or npu");
+    }
     pf::Redactor redactor(
         labels,
         pf::ReadViterbiCalibration(files.directory() / "viterbi_calibration.json"),
@@ -85,6 +108,7 @@ int main(int argc, char** argv) {
       }
       gufo::json::Value out = gufo::json::Value::object();
       out["tokens"] = ids.size();
+      out["backend"] = std::string(backend->Name());
       out["window"] = window;
       out["threads"] = threads ? threads : std::min<std::size_t>(8, std::thread::hardware_concurrency());
       out["load_seconds"] = load;

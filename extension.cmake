@@ -154,6 +154,14 @@ if(TARGET privacy_filter_npu_forward_test)
   set_tests_properties(privacy_filter.npu_forward PROPERTIES
     LABELS "privacy_filter;cpu;forward;emulation;external-model;slow"
     SKIP_RETURN_CODE 77 TIMEOUT 3600)
+  # Opens the XDNA NPU: only for a machine with one (docs/HARDWARE.md). The
+  # npu label keeps it out of every CPU-only run (-LE 'gpu|hip|npu'); it
+  # skips (77) without a device or without the model.
+  add_test(NAME privacy_filter.npu_device COMMAND privacy_filter_npu_forward_test
+    "${GUFO_EXTENSION_BUILD_ROOT}/tests/fixtures/reference" --device)
+  set_tests_properties(privacy_filter.npu_device PROPERTIES
+    LABELS "privacy_filter;npu;hardware;external-model;slow"
+    SKIP_RETURN_CODE 77 TIMEOUT 3600)
 endif()
 
 install(FILES "${GUFO_EXTENSION_BUILD_ROOT}/LICENSE"

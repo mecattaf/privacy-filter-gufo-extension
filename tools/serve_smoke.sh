@@ -2,7 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # CPU smoke of the installed module through the Gufo host: one `gufo decide`
 # request, then `gufo serve decision` on 127.0.0.1 with good and bad
-# requests to /v1/systemone. Development tool, not part of the module.
+# requests to /v1/systemone. With SMOKE_NPU_ABSENT=1 it first checks the
+# NPU option on a machine without an NPU: `gufo decide --npu` and
+# `gufo serve decision --npu` must fail with the provider's message, and
+# the default (CPU) path must still serve. Development tool, not part of
+# the module.
 #
 #   tools/serve_smoke.sh GUFO MODEL_DIR OUT_DIR [PORT]
 #
@@ -18,6 +22,19 @@ now() { date +%s.%N; }
 cat > "$out/request.json" <<'JSON'
 {"text": "Hi, I'm Maria Garcia. Call me at +1 415 555 0134 or write to maria.garcia@example.org; my card is 4111 1111 1111 1111."}
 JSON
+
+if [ "${SMOKE_NPU_ABSENT:-0}" = 1 ]; then
+  status=0
+  "$gufo" decide --model "$model" --npu --request "$out/request.json" \
+    > "$out/decide-npu.json" 2> "$out/decide-npu.err" || status=$?
+  grep -q 'no AMD XDNA NPU' "$out/decide-npu.err" && msg=1 || msg=0
+  echo "decide --npu exit=$status message=$msg" | tee "$out/npu.status"
+  status=0
+  timeout 120 "$gufo" serve decision --model "$model" --npu --host 127.0.0.1 \
+    --port "$port" > "$out/serve-npu.log" 2>&1 || status=$?
+  grep -q 'no AMD XDNA NPU' "$out/serve-npu.log" && msg=1 || msg=0
+  echo "serve decision --npu exit=$status message=$msg" | tee -a "$out/npu.status"
+fi
 
 start=$(now)
 status=0

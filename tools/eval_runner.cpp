@@ -6,7 +6,7 @@
 //   privacy_filter_eval --model DIR --cases FILE.jsonl --out OUT.jsonl
 //       [--log-probs OUT.f32] [--router-stats OUT.json]
 //       [--router-choices OUT.jsonl] [--plan-stats OUT.json] [--tokenize-only]
-//       [--backend cpu|npu-emulated] [--number-format fp32|q8|q8x2|bfp16]
+//       [--backend cpu|npu-emulated|npu] [--number-format fp32|q8|q8x2|bfp16]
 //       [--threads N] [--window N]
 //
 // Every input line is {"id": ..., "text": ...}. Each output line has id,
@@ -26,8 +26,8 @@
 //
 // Backends and number formats: cpu/fp32 (the CPU backend) and npu-emulated
 // with fp32, q8, q8x2 or bfp16 (the NPU backend's host path over the CPU
-// emulation of that format; no device is opened). The NPU device itself is
-// not selectable here.
+// emulation of that format; no device is opened), and npu with q8, q8x2 or
+// bfp16 (the NPU itself; refused without one; docs/HARDWARE.md).
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -62,34 +62,23 @@ std::unique_ptr<pf::Backend> MakeBackend(const std::string& backend,
                                          std::size_t window) {
   if (backend == "cpu" && format == "fp32")
     return pf::CreateCpuBackend(files, {.threads = threads, .max_window = window});
-  if (backend == "npu-emulated") {
-    const auto parsed = pf::npu::ParseFormat(format);
+  if (backend == "npu-emulated" || backend == "npu") {
+    const auto parsed = pf::ParseNpuNumberFormat(format);
     if (!parsed)
       throw std::invalid_argument("unknown number format '" + format + "'");
     pf::NpuBackendOptions options;
     options.threads = threads;
     options.max_window = window;
-    options.device = false;
-    switch (*parsed) {
-      case pf::npu::Format::kFp32:
-        options.format = pf::NpuNumberFormat::kFp32;
-        break;
-      case pf::npu::Format::kQ8:
-        options.format = pf::NpuNumberFormat::kQ8;
-        break;
-      case pf::npu::Format::kQ8x2:
-        options.format = pf::NpuNumberFormat::kQ8x2;
-        break;
-      case pf::npu::Format::kBfp16:
-        options.format = pf::NpuNumberFormat::kBfp16;
-        break;
-    }
+    options.format = *parsed;
+    options.device = backend == "npu";
+    if (options.device && !pf::NpuDevicePresent())
+      throw std::invalid_argument("--backend npu: no AMD XDNA NPU on this machine");
     return pf::CreateNpuBackend(files, options);
   }
   throw std::invalid_argument("backend '" + backend + "' with number format '" +
                               format +
                               "' is not in this build (cpu/fp32, npu-emulated/"
-                              "{fp32,q8,q8x2,bfp16})");
+                              "{fp32,q8,q8x2,bfp16}, npu/{q8,q8x2,bfp16})");
 }
 
 // Counts rows (token, slot pairs) per expert per layer for every window.

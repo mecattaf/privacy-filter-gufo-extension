@@ -14,6 +14,7 @@
 // per window, every row of a product in one Run; MIT).
 #include <algorithm>
 #include <cmath>
+#include <gufo/ext/experimental/npu.hpp>
 #include <gufo/ext/platform/prefault.hpp>
 #include <stdexcept>
 #include <string>
@@ -397,5 +398,19 @@ std::unique_ptr<Backend> CreateNpuBackend(const ModelFiles& model,
                                           const NpuBackendOptions& options) {
   return std::make_unique<NpuBackend>(model, options);
 }
+
+std::optional<NpuNumberFormat> ParseNpuNumberFormat(std::string_view name) {
+  if (name == "fp32")
+    return NpuNumberFormat::kFp32;
+  if (name == "q8")
+    return NpuNumberFormat::kQ8;
+  if (name == "q8x2")
+    return NpuNumberFormat::kQ8x2;
+  if (name == "bfp16")
+    return NpuNumberFormat::kBfp16;
+  return std::nullopt;
+}
+
+bool NpuDevicePresent() { return !gufo::npu::ProbeDevices().empty(); }
 
 }  // namespace privacy_filter

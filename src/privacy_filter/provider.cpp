@@ -4,7 +4,6 @@
 // mecattaf/pplx-decider-gufo-extension src/provider.cpp (Apache-2.0).
 #include <algorithm>
 #include <gufo/ext/decision.hpp>
-#include <gufo/ext/experimental/npu.hpp>
 #include <gufo/ext/generated/privacy_filter_constants.hpp>
 #include <gufo/ext/options.hpp>
 #include <gufo/ext/registry.hpp>
@@ -27,14 +26,11 @@ constexpr std::size_t kDefaultWindow = 4096;
 constexpr const char* kDefaultNpuFormat = "bfp16";
 
 NpuNumberFormat ParseNpuFormat(const std::string& name) {
-  if (name == "bfp16")
-    return NpuNumberFormat::kBfp16;
-  if (name == "q8x2")
-    return NpuNumberFormat::kQ8x2;
-  if (name == "q8")
-    return NpuNumberFormat::kQ8;
-  throw std::invalid_argument(
-      "--privacy-filter-npu-format must be bfp16, q8x2 or q8");
+  const auto format = ParseNpuNumberFormat(name);
+  if (!format || *format == NpuNumberFormat::kFp32)
+    throw std::invalid_argument(
+        "--privacy-filter-npu-format must be bfp16, q8x2 or q8");
+  return *format;
 }
 
 class Runner final : public gufo::ext::DecisionRunner {
@@ -89,7 +85,7 @@ public:
       npu.device = true;
       // The NPU path exists only where the kernel driver exposes an XDNA
       // node (sysfs only: nothing is opened to find out).
-      if (gufo::npu::ProbeDevices().empty())
+      if (!NpuDevicePresent())
         throw std::invalid_argument(
             "--npu: no AMD XDNA NPU on this machine (no amdxdna node under "
             "/sys/class/accel); run without --npu to use the CPU backend");

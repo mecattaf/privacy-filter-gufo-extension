@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -76,5 +77,10 @@ struct NpuBackendOptions {
 };
 std::unique_ptr<Backend> CreateNpuBackend(const ModelFiles& model,
                                           const NpuBackendOptions& options);
+// "fp32", "q8", "q8x2" or "bfp16"; nullopt otherwise.
+std::optional<NpuNumberFormat> ParseNpuNumberFormat(std::string_view name);
+// Whether the kernel exposes an AMD XDNA NPU (gufo::npu::ProbeDevices: sysfs
+// only, nothing is opened).
+bool NpuDevicePresent();
 
 }  // namespace privacy_filter
