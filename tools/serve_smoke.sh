@@ -8,7 +8,7 @@
 # `gufo serve decision --npu` must fail with the provider's message. Development tool, not part of
 # the module.
 #
-#   tools/serve_smoke.sh GUFO MODEL_DIR OUT_DIR [PORT]
+#   [EXTRA_ARGS='--privacy-filter-npu-format q8x2'] tools/serve_smoke.sh GUFO MODEL_DIR OUT_DIR [PORT]
 #
 # Run it with GUFO_EXTENSIONS_DIR naming the store the module is installed in.
 set -euo pipefail
@@ -38,11 +38,11 @@ fi
 
 start=$(now)
 status=0
-"$gufo" decide --model "$model" --request "$out/request.json" \
+"$gufo" decide --model "$model" ${EXTRA_ARGS:-} --request "$out/request.json" \
   > "$out/decide.json" 2> "$out/decide.err" || status=$?
 echo "decide exit=$status seconds=$(awk -v a="$(now)" -v b="$start" 'BEGIN{printf "%.3f", a-b}')" | tee "$out/decide.status"
 
-"$gufo" serve decision --model "$model" --host 127.0.0.1 --port "$port" \
+"$gufo" serve decision --model "$model" ${EXTRA_ARGS:-} --host 127.0.0.1 --port "$port" \
   > "$out/serve.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
