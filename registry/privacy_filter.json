@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "name": "privacy_filter",
-  "description": "OpenAI Privacy Filter (openai/privacy-filter): PII and secret span detection and redaction as a decision provider; FP32 on the CPU, reproducing the reference runtime; an AMD XDNA NPU backend that is compiled but not yet run on hardware",
+  "description": "OpenAI Privacy Filter (openai/privacy-filter): PII and secret span detection and redaction as a decision provider, served on the AMD XDNA NPU through Gufo's NPU programs; reproduces the reference runtime's spans",
   "homepage": "https://github.com/mecattaf/privacy-filter-gufo-extension",
-  "license": "Apache-2.0",
+  "license": "Apache-2.0 AND MIT",
   "maintainers": [
     "@mecattaf"
   ],

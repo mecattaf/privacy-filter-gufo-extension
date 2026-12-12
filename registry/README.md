@@ -13,7 +13,6 @@ request:
 - the release notes must match `docs/QUALITY.md` at that commit;
 - `tools/registry.py check` must pass in the registry checkout.
 
-The entry describes the CPU backend, which is the default and the only
-backend that has run. The NPU backend is compiled and its number formats
-were evaluated in a CPU emulation; the notes say so. `docs/REVIEW.md` is the
+The entry describes the NPU backend, the only served backend. The CPU
+backend stays in the repository as the tests' reference and is not served. `docs/REVIEW.md` is the
 self-review against the registry's pull request template and `REVIEW.md`.

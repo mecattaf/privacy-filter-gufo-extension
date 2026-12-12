@@ -163,7 +163,7 @@ serve smoke recorded (STATUS.md). **measured** (both timings), cause
 
 `privacy_filter_probe --bench N --window 4096` (FP32 oracle kernels, no
 fused multiply-add), weights page-cache warm, nice 10, 12 GiB cap, on
-compute-host (AMD Ryzen AI Max+ 395, 32 hardware threads, kernel
+build-host (AMD Ryzen AI Max+ 395, 32 hardware threads, kernel
 7.3.4), **shared with other sessions' jobs** (load average 10 to 15 during
 the runs). Tokens are a repeated English paragraph; windows are
 independent, so 32,768 tokens are 8 windows. **measured** (evidence

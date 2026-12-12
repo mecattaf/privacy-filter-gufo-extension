@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# privacy-npu model runs on compute-host, all CPU-only, under one
+# privacy-npu model runs on build-host, all CPU-only, under one
 # ref.lock acquisition (the caller holds it), a 12 GiB scope and
-# runtime-test with every GPU/NPU visibility variable empty.
+# the sandbox wrapper with every GPU/NPU visibility variable empty.
 set -uo pipefail
-D=/var/tmp/extension-tests/data/privacy-filter
-EXT=/var/tmp/extension-tests/privacy-filter-gufo-extension
+D=/work/data/privacy-filter
+EXT=/work/privacy-filter-gufo-extension
 B=$D/build
 BIN=$B/extensions/build/privacy_filter/build
-M=/opt/models/weights/gufoext-privacy-filter
-PY=/var/tmp/extension-tests/venv/python/bin/python3
-G=/var/tmp/extension-tests/sdk/gufo-0.41.0/bin/gufo
+M=/models/openai-privacy-filter
+PY=/work/venv/python/bin/python3
+G=/work/sdk/gufo-0.41.0/bin/gufo
 O=$D/npu-eval
 mkdir -p "$O"
 export HIP_VISIBLE_DEVICES= ROCR_VISIBLE_DEVICES= CUDA_VISIBLE_DEVICES=

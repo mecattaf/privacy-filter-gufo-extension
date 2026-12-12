@@ -1,5 +1,5 @@
 {
- "run": "/tmp/extension-tests/exec/data/privacy-filter/runs/ext-cpu-fp32",
+ "run": "/work/data/privacy-filter/runs/ext-cpu-fp32",
  "backend": "cpu",
  "number_format": "fp32",
  "window": 4096,

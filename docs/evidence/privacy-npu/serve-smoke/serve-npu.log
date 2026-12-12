@@ -1,4 +1,4 @@
 2026-12-10 23:30:35 [INFO] [gpu] event=queue_budget kind=decision observed=0 budget=8 expected_max=5 cap=runtime
-2026-12-10 23:30:35 [INFO] [loader] event=load_started kind=decision artifact=/opt/models/weights/gufoext-privacy-filter rss_mib=139 host_available_mib=121879
+2026-12-10 23:30:35 [INFO] [loader] event=load_started kind=decision artifact=/models/openai-privacy-filter rss_mib=139 host_available_mib=121879
 Error loading decision model: privacy-filter: --npu: no AMD XDNA NPU on this machine (no amdxdna node under /sys/class/accel); run without --npu to use the CPU backend
 2026-12-10 23:30:36 [ERROR] [loader] event=load_failed kind=decision rss_mib=350 host_available_mib=121884 gtt_used_mib=16 gtt_total_mib=126976

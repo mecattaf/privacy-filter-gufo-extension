@@ -1,4 +1,4 @@
-Test project /var/tmp/extension-tests/data/privacy-filter/build
+Test project /work/data/privacy-filter/build
     Start 216: privacy_filter.unit
 1/5 Test #216: privacy_filter.unit ..............   Passed    0.13 sec
     Start 217: privacy_filter.tokenizer

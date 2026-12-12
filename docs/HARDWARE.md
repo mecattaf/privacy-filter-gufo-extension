@@ -95,7 +95,7 @@ host. The plan (`docs/NPU-PLAN.md` section 5, assumed costs) expects the
 NPU's products alone to be slower than the CPU's whole forward below about
 512 tokens and much faster at 4,096; the 128- and 512-token runs test that. The
 baseline to beat: 2,280 to 2,640 tokens/s with 8 threads and 3,060 to 3,710
-with 16 on compute-host (shared host, `docs/QUALITY.md` section 4).
+with 16 on build-host (shared host, `docs/QUALITY.md` section 4).
 Gate: the NPU backend is worth enabling by default only if it is faster than
 the 8-thread CPU at 512 and 4,096 tokens or frees the CPU at equal speed;
 otherwise it stays behind `--npu`. Run once more with `GUFO_NPU_PROFILE=1`

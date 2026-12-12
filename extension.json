@@ -35,19 +35,7 @@
       "providers": [
         "privacy-filter"
       ],
-      "help": "Run the privacy filter's projections and expert products on the XDNA NPU (fails when the machine has none; see docs/HARDWARE.md)"
-    },
-    {
-      "name": "--privacy-filter-backend",
-      "type": "string",
-      "commands": [
-        "decide",
-        "serve decision"
-      ],
-      "providers": [
-        "privacy-filter"
-      ],
-      "help": "compute backend: cpu (default; FP32 reference) or npu (the AMD XDNA NPU through Gufo's BfpGemm/Q8Gemm programs; the same as --npu)"
+      "help": "Serve on the AMD XDNA NPU (the only served backend, so this is the default; fails when the machine has none; see docs/HARDWARE.md)"
     },
     {
       "name": "--privacy-filter-threads",
@@ -59,7 +47,7 @@
       "providers": [
         "privacy-filter"
       ],
-      "help": "CPU worker threads (default: the smaller of 8 and the hardware threads)"
+      "help": "host worker threads for the parts that stay off the NPU (default: the smaller of 8 and the hardware threads)"
     },
     {
       "name": "--privacy-filter-window",

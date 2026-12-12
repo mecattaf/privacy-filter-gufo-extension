@@ -21,8 +21,8 @@ schema.
 
   | Backend | State |
   | --- | --- |
-  | `cpu` (default) | FP32 from the BF16 checkpoint; the oracle and baseline for the NPU backend. Needs no GPU, so the provider is available in every Gufo build. |
-  | `npu` (AMD XDNA), `--npu` | **Compiled, never run on an NPU.** Projections and grouped expert products on Gufo's BfpGemm (bfp16, default) or Q8Gemm (q8x2, q8) programs, the rest on the host ([docs/NPU-PLAN.md](docs/NPU-PLAN.md)). Starts only where the kernel exposes an XDNA device and refuses otherwise. Its number formats were evaluated in a CPU emulation (below); [docs/HARDWARE.md](docs/HARDWARE.md) lists the device checks still to run. By Gufo's published per-tile and per-job figures (assumed, not measured) it could beat the CPU backend only on inputs of about 512 tokens or more. |
+  | `cpu` (tests only, not served) | FP32 from the BF16 checkpoint; the oracle the tests and the evaluation tools compare the NPU backend with. The provider never constructs it. |
+  | `npu` (AMD XDNA), served | **Compiled; device run pending (see docs/STATUS.md).** Projections and grouped expert products on Gufo's BfpGemm (bfp16, default) or Q8Gemm (q8x2, q8) programs, the rest on the host ([docs/NPU-PLAN.md](docs/NPU-PLAN.md)). Starts only where the kernel exposes an XDNA device and refuses otherwise. Its number formats were evaluated in a CPU emulation (below); [docs/HARDWARE.md](docs/HARDWARE.md) lists the device checks still to run. By Gufo's published per-tile and per-job figures (assumed, not measured) it could beat the CPU backend only on inputs of about 512 tokens or more. |
 
 ## Limits (read before relying on it)
 
@@ -90,9 +90,8 @@ Options for `gufo decide` and `gufo serve decision`:
 | --- | --- | --- |
 | `--context N` (Gufo) | 8192 | Largest request in tokens; longer requests get 400. |
 | `--privacy-filter-window N` | 4096 | Tokens per forward window (opf's CPU default). Text is split into non-overlapping windows exactly as opf does. |
-| `--privacy-filter-threads N` | min(8, hardware threads) | CPU threads. |
-| `--privacy-filter-backend` | `cpu` | `cpu`, or `npu` (the same as `--npu`). |
-| `--npu` | off | Run the projections and expert products on the AMD XDNA NPU. Fails at start, with a message, on a machine without one. Not run on hardware yet. |
+| `--privacy-filter-threads N` | min(8, hardware threads) | Host threads for the parts that stay off the NPU. |
+| `--npu` | on | Serve on the AMD XDNA NPU. This is the only served backend, so the flag changes nothing; the provider fails at start, with a message, on a machine without an NPU. |
 | `--privacy-filter-npu-format` | `bfp16` | NPU weight format: `bfp16` (BfpGemm), `q8x2` or `q8` (Q8Gemm); QUALITY.md section 6. |
 
 ## Build and test

@@ -1,6 +1,6 @@
 # Frozen evaluation evidence (privacy-eval package, 2026-12-10)
 
-Summaries retained from the CPU runs on compute-host. Per-row outputs,
+Summaries retained from the CPU runs on build-host. Per-row outputs,
 log-probabilities and the dataset rows are not here: PII-Masking-300k may
 not be redistributed and the SPY rows are kept with them. Nothing in this
 directory ran on a GPU or an NPU.

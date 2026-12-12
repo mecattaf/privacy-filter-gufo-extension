@@ -7,15 +7,15 @@
  "window": 4096,
  "seconds": 1.1,
  "argv": [
-  "/var/tmp/extension-tests/data/privacy-filter/build/extensions/build/privacy_filter/build/privacy_filter_eval",
+  "/work/data/privacy-filter/build/extensions/build/privacy_filter/build/privacy_filter_eval",
   "--model",
-  "/opt/models/weights/gufoext-privacy-filter",
+  "/models/openai-privacy-filter",
   "--cases",
-  "/var/tmp/extension-tests/data/privacy-filter/cases/fixtures.jsonl",
+  "/work/data/privacy-filter/cases/fixtures.jsonl",
   "--out",
-  "/var/tmp/extension-tests/data/privacy-filter/npu-eval/emu-q8/fixtures.00000.jsonl",
+  "/work/data/privacy-filter/npu-eval/emu-q8/fixtures.00000.jsonl",
   "--log-probs",
-  "/var/tmp/extension-tests/data/privacy-filter/npu-eval/emu-q8/fixtures.00000.f32",
+  "/work/data/privacy-filter/npu-eval/emu-q8/fixtures.00000.f32",
   "--backend",
   "npu-emulated",
   "--number-format",
@@ -25,7 +25,7 @@
   "--window",
   "4096",
   "--router-stats",
-  "/var/tmp/extension-tests/data/privacy-filter/npu-eval/emu-q8/fixtures.00000.router.json"
+  "/work/data/privacy-filter/npu-eval/emu-q8/fixtures.00000.router.json"
  ],
- "host": "compute-host"
+ "host": "build-host"
 }

@@ -115,7 +115,7 @@ model marks the whole name).
 
 ## Running it
 
-All runs are CPU-only on compute-host under `runtime-test` with
+All runs are CPU-only on build-host under `the sandbox wrapper` with
 `HIP_VISIBLE_DEVICES`, `ROCR_VISIBLE_DEVICES` and `CUDA_VISIBLE_DEVICES`
 empty, a 12 GiB memory cap and the shared `ref.lock`. `D` is a data
 directory outside the checkout.

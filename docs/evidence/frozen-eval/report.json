@@ -1,6 +1,6 @@
 {
- "reference": "/var/tmp/extension-tests/data/privacy-filter/ref-opf-fp32",
- "extension": "/var/tmp/extension-tests/data/privacy-filter/ext-cpu-fp32",
+ "reference": "/work/data/privacy-filter/ref-opf-fp32",
+ "extension": "/work/data/privacy-filter/ext-cpu-fp32",
  "sets": {
   "fixtures": {
    "rows": 5,

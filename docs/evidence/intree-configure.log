@@ -1,7 +1,7 @@
-intree.sh: gufo 06aea4c2a05a199eb053e10a14ec6ee4b858673f ext /var/tmp/extension-tests/privacy-filter-gufo-extension build /var/tmp/extension-tests/privacy-filter-gufo-extension.build
+intree.sh: gufo 06aea4c2a05a199eb053e10a14ec6ee4b858673f ext /work/privacy-filter-gufo-extension build /work/privacy-filter-gufo-extension.build
 intree.sh: cmake=/nix/store/rlpcs1h48m058z811xxkn5672v77p5qj-cmake-4.4.4/bin/cmake (cmake version 4.4.4)
 -- gufo: unshipped discovered extension privacy_filter
 -- gufo: extension mode=discovery; included=[deepseek41flash;embedding_gemma2;inkling2;loom;minimax_h3;privacy_filter;qwen;qwen38_flash_next;qwen3_asr;qwen3_reranker;qwen3_tts;qwen4_35b_a3b;qwen_image_21]; excluded=[]
 -- Configuring done (9.6s)
 -- Generating done (1.1s)
--- Build files have been written to: /var/tmp/extension-tests/privacy-filter-gufo-extension.build
+-- Build files have been written to: /work/privacy-filter-gufo-extension.build

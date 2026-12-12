@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Clean-clone install of a release candidate with networking off, with the
-# prepared Cargo home (run inside `unshare -rn` under runtime-test,
+# prepared Cargo home (run inside `unshare -rn` under the sandbox wrapper,
 # build.lock, 12 GiB scope). The privacy-npu package's offline-install.sh,
 # with the clone and output directories as arguments; the empty-Cargo-home
 # case is not repeated (the crate check did not change).
@@ -8,9 +8,9 @@
 set -uo pipefail
 SRC=$1
 O=$2
-D=/var/tmp/extension-tests/data/privacy-filter
-G=/var/tmp/extension-tests/sdk/gufo-0.41.0/bin/gufo
-SDK=/var/tmp/extension-tests/sdk/gufo-0.41.0-sdk/lib/gufo/sdk
+D=/work/data/privacy-filter
+G=/work/sdk/gufo-0.41.0/bin/gufo
+SDK=/work/sdk/gufo-0.41.0-sdk/lib/gufo/sdk
 rm -rf -- "$O"; mkdir -p "$O"
 export HIP_VISIBLE_DEVICES= ROCR_VISIBLE_DEVICES= CUDA_VISIBLE_DEVICES=
 echo "== $(date -Is) source $(git -C "$SRC" rev-parse HEAD) changed_files=$(git -C "$SRC" status --short | wc -l)"

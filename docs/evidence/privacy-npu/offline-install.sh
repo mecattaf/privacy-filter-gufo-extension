@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Clean-clone installs of the release candidate with networking off
-# (run inside `unshare -rn` under runtime-test, build.lock, 12 GiB scope).
+# (run inside `unshare -rn` under the sandbox wrapper, build.lock, 12 GiB scope).
 set -uo pipefail
-D=/var/tmp/extension-tests/data/privacy-filter
+D=/work/data/privacy-filter
 SRC=$D/clean-d5cd37b
-G=/var/tmp/extension-tests/sdk/gufo-0.41.0/bin/gufo
-SDK=/var/tmp/extension-tests/sdk/gufo-0.41.0-sdk/lib/gufo/sdk
+G=/work/sdk/gufo-0.41.0/bin/gufo
+SDK=/work/sdk/gufo-0.41.0-sdk/lib/gufo/sdk
 O=$D/offline-install
 rm -rf "$O"; mkdir -p "$O"
 export HIP_VISIBLE_DEVICES= ROCR_VISIBLE_DEVICES= CUDA_VISIBLE_DEVICES=

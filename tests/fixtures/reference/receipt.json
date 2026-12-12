@@ -1,16 +1,16 @@
 {
  "schema": "privacy-filter-reference-v1",
- "host": "compute-host",
+ "host": "build-host",
  "argv": [
-  "/var/tmp/extension-tests/privacy-filter-gufo-extension/tools/reference/capture_reference.py",
+  "/work/privacy-filter-gufo-extension/tools/reference/capture_reference.py",
   "--weights",
-  "/opt/models/weights/gufoext-privacy-filter",
+  "/models/openai-privacy-filter",
   "--opf-source",
-  "/var/tmp/extension-tests/privacy-filter-gufo-extension.ref/opf",
+  "/work/privacy-filter-gufo-extension.ref/opf",
   "--cases",
-  "/var/tmp/extension-tests/privacy-filter-gufo-extension/tests/fixtures/reference-cases.jsonl",
+  "/work/privacy-filter-gufo-extension/tests/fixtures/reference-cases.jsonl",
   "--out",
-  "/var/tmp/extension-tests/privacy-filter-gufo-extension.ref/run1",
+  "/work/privacy-filter-gufo-extension.ref/run1",
   "--threads",
   "8"
  ],
@@ -34,7 +34,7 @@
   }
  },
  "inputs": {
-  "weights_dir": "/opt/models/weights/gufoext-privacy-filter",
+  "weights_dir": "/models/openai-privacy-filter",
   "cases_sha256": "80f59580ca2b485323d2a53356de6c042c70414e625e75cddfaaf51d766825a0"
  },
  "environment": {

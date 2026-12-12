@@ -1,5 +1,5 @@
-216: Test command: /var/tmp/extension-tests/privacy-filter-gufo-extension.build/extensions/build/privacy_filter/build/privacy_filter_unit_test "/var/tmp/extension-tests/privacy-filter-gufo-extension/tests/fixtures"
-216: Working Directory: /var/tmp/extension-tests/privacy-filter-gufo-extension.build/extensions/build/privacy_filter/build
+216: Test command: /work/privacy-filter-gufo-extension.build/extensions/build/privacy_filter/build/privacy_filter_unit_test "/work/privacy-filter-gufo-extension/tests/fixtures"
+216: Working Directory: /work/privacy-filter-gufo-extension.build/extensions/build/privacy_filter/build
 216: Test timeout computed to be: 1500
 216: decoding goldens: 10 viterbi, 60 labels_to_spans
 216: gemm worst relative error 2.13e-07

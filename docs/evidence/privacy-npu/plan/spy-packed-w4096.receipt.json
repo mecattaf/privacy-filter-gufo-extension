@@ -7,15 +7,15 @@
  "window": 4096,
  "seconds": 28.6,
  "argv": [
-  "/var/tmp/extension-tests/data/privacy-filter/build/extensions/build/privacy_filter/build/privacy_filter_eval",
+  "/work/data/privacy-filter/build/extensions/build/privacy_filter/build/privacy_filter_eval",
   "--model",
-  "/opt/models/weights/gufoext-privacy-filter",
+  "/models/openai-privacy-filter",
   "--cases",
-  "/var/tmp/extension-tests/data/privacy-filter/cases/spy-packed.jsonl",
+  "/work/data/privacy-filter/cases/spy-packed.jsonl",
   "--out",
-  "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w4096/spy-packed.00000.jsonl",
+  "/work/data/privacy-filter/npu-eval/plan-w4096/spy-packed.00000.jsonl",
   "--log-probs",
-  "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w4096/spy-packed.00000.f32",
+  "/work/data/privacy-filter/npu-eval/plan-w4096/spy-packed.00000.f32",
   "--backend",
   "cpu",
   "--number-format",
@@ -25,9 +25,9 @@
   "--window",
   "4096",
   "--router-stats",
-  "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w4096/spy-packed.00000.router.json",
+  "/work/data/privacy-filter/npu-eval/plan-w4096/spy-packed.00000.router.json",
   "--plan-stats",
-  "/var/tmp/extension-tests/data/privacy-filter/npu-eval/plan-w4096/spy-packed.00000.plan.json"
+  "/work/data/privacy-filter/npu-eval/plan-w4096/spy-packed.00000.plan.json"
  ],
- "host": "compute-host"
+ "host": "build-host"
 }

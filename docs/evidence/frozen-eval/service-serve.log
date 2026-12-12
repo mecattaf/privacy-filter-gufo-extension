@@ -1,5 +1,5 @@
 2026-12-10 18:28:49 [INFO] [gpu] event=queue_budget kind=decision observed=0 budget=8 expected_max=5 cap=runtime
-2026-12-10 18:28:49 [INFO] [loader] event=load_started kind=decision artifact=/opt/models/weights/gufoext-privacy-filter rss_mib=137 host_available_mib=123748
+2026-12-10 18:28:49 [INFO] [loader] event=load_started kind=decision artifact=/models/openai-privacy-filter rss_mib=137 host_available_mib=123748
 2026-12-10 18:28:49 [INFO] [loader] event=load_completed kind=decision elapsed_ms=536 monotonic_us=1285909123068 model=privacy-filter context_tokens=262144 rss_mib=3018 host_available_mib=123491
 2026-12-10 18:28:49 [INFO] [server] event=listening monotonic_us=1285909125730 address=http://127.0.0.1:18943 max_connections=16 max_body_bytes=8388608
 2026-12-10 18:28:50 [INFO] [http] request=r1 event=completed method=POST path=/v1/systemone status=200 duration_ms=16.0 outcome=completed rss_mib=3021 host_available_mib=123495

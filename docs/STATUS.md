@@ -5,11 +5,11 @@ compiled), **compiled**, **cpu-tested** (run on CPU, result observed),
 **reference-captured** (output of the official runtime recorded),
 **measured**, **emulated (format-level), not device** (NPU number formats
 computed on the CPU), **assumed**. Nothing here has run on a GPU or NPU; every run
-below was CPU-only under `runtime-test` with `HIP_VISIBLE_DEVICES`,
+below was CPU-only under `the sandbox wrapper` with `HIP_VISIBLE_DEVICES`,
 `ROCR_VISIBLE_DEVICES` and `CUDA_VISIBLE_DEVICES` empty and a 12 GiB memory
 cap. Logs are in `docs/evidence/`.
 
-Environment: compute-host (32 hardware threads, shared with other
+Environment: build-host (32 hardware threads, shared with other
 jobs: load average 7 to 18 during these runs), Gufo v0.41.0 (`06aea4c2`,
 API 0.3.76), in-tree `checked` configuration and the deployed SDK
 (build id `34d29fdc...`), GCC 16.2.0, CMake 4.4.4. Reference: CPU-only
@@ -76,8 +76,8 @@ lower host load and is about twice as fast; neither is a quiet-host number.
 
 Protocol: [EVALUATION.md](EVALUATION.md). Numbers and discussion:
 [QUALITY.md](QUALITY.md). Retained summaries: `docs/evidence/frozen-eval/`.
-Per-row outputs and the dataset rows stayed on compute-host under
-`/var/tmp/extension-tests/data/privacy-filter` (not redistributable).
+Per-row outputs and the dataset rows stayed on build-host under
+`/work/data/privacy-filter` (not redistributable).
 
 | Item | State | Evidence |
 | --- | --- | --- |
@@ -114,7 +114,7 @@ for the router flip diagnostic. The module's sources are unchanged since
 
 Incident: the Nix store path the earlier build used as its vendored Cargo
 source (`/nix/store/76p3v5pf...-cargo-vendor-dir`, hy-memory's, not
-GC-rooted) was garbage-collected on compute-host during this package.
+GC-rooted) was garbage-collected on build-host during this package.
 The locked crates were fetched instead with
 `cargo fetch --locked` (the documented route in `THIRD_PARTY_NOTICES.md`;
 88 crates, checksums from `Cargo.lock`) into a Cargo home outside the
@@ -133,7 +133,7 @@ build host has no XDNA device. One more label here: **emulated
 | --- | --- | --- |
 | Gemm interface, host path | done | compiled: `gemm.hpp` with an emulated (`gemm_emulated.cpp`) and a device (`gemm_device.cpp`, Gufo `BfpGemm` / `Q8Gemm` through `<gufo/ext/experimental/npu.hpp>`) implementation under one host path (`npu_backend.cpp`); per layer one Run for q/k/v, one for o, one with up to 128 expert gate/up calls and one with up to 128 down calls |
 | Device implementation | compiled, not run | compiled in tree and through the deployed SDK; every `gufo::` symbol the module imports (18 in `gufo::npu`) is exported by the deployed `gufo` 0.41.0 binary (`nm`, measured). Never executed: no device |
-| Provider switch | done | cpu-tested: `--npu` / `--privacy-filter-backend npu` start the NPU backend only after `gufo::npu::ProbeDevices()` (sysfs only) finds a device; here `gufo decide --npu` and `gufo serve decision --npu` exit 1 with "no AMD XDNA NPU on this machine (no amdxdna node under /sys/class/accel); run without --npu to use the CPU backend", and without `--npu` the CPU backend serves (decide, serve 200/400 paths) under `runtime-test` with the GPU variables empty |
+| Provider switch | done | cpu-tested: `--npu` / `--privacy-filter-backend npu` start the NPU backend only after `gufo::npu::ProbeDevices()` (sysfs only) finds a device; here `gufo decide --npu` and `gufo serve decision --npu` exit 1 with "no AMD XDNA NPU on this machine (no amdxdna node under /sys/class/accel); run without --npu to use the CPU backend", and without `--npu` the CPU backend serves (decide, serve 200/400 paths) under `the sandbox wrapper` with the GPU variables empty |
 | Plan arithmetic | done | cpu-tested: `privacy_filter.npu_unit` from the committed safetensors header: 1,258,291,200 expert parameters; arenas bfp16 3.375 GiB of experts (over the 2 GiB BfpGemm limit: split into 2 x 4 layers, 4.92 GiB pinned), q8 2.17 GiB pinned, q8x2 3.25 GiB pinned (limit 4 GiB); even-routing Runs and dispatches at 128, 512 and 4,096 tokens (NPU-PLAN.md sections 3 and 5) |
 | Measured-routing plans | done | measured routing, plan arithmetic: `privacy_filter_eval --plan-stats` at windows of 128, 512 and 4,096 tokens: grouping turns 1,650 to 2,060 Runs per window into 32; BfpGemm 1,000 to 1,100 jobs per window, Q8Gemm 1,900 to 42,000 (NPU-PLAN.md section 5) |
 | Program for the experts | chosen | BfpGemm; products-only cost from Gufo's figures (assumed) beats the CPU only on windows of about 512 tokens or more |
@@ -144,7 +144,7 @@ build host has no XDNA device. One more label here: **emulated
 | HARDWARE.md | written | four device checks with commands and gates: probe and upload, one-layer numerics, full parity and recall gate, tokens/s |
 | Registry readiness | done, not submitted | measured: REVIEW.md checklist; clean clone of `d5cd37b` installed with networking off (0 warnings, 23 s), digest `sha256:2a6cee09...` equal to `registry.py digest`; with an empty Cargo home the install stops at configure with the `cargo fetch --locked` command; `registry/privacy_filter.json` re-pinned to `d5cd37b`, `api_version >= 0.3.76`, passes the registry's entry validation. Superseded by the fix round: the draft now pins `a8ab7de` (below) |
 
-Findings for the owner, not acted on beyond what is said:
+Findings for the maintainer, not acted on beyond what is said:
 
 - The bfp16 expert weights need 3.375 GiB as BfpGemm lays them out, against
   its 2 GiB arena limit (the brief's 1.32 GiB estimate ignores padding).

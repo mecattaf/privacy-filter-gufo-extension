@@ -1,7 +1,7 @@
-WARNING: /var/tmp/extension-tests/privacy-filter-gufo-extension has not been validated by the Gufo maintainers.
+WARNING: /work/privacy-filter-gufo-extension has not been validated by the Gufo maintainers.
 It may contain malicious code, which runs while it builds and in every
 gufo command that loads it. Review the source before continuing.
-loading initial cache file /var/tmp/extension-tests/sdk/gufo-0.41.0-sdk/lib/gufo/sdk/profile.cmake
+loading initial cache file /work/sdk/gufo-0.41.0-sdk/lib/gufo/sdk/profile.cmake
 -- The C compiler identification is GNU 16.2.0
 -- The CXX compiler identification is GNU 16.2.0
 -- Detecting C compiler ABI info
@@ -28,7 +28,7 @@ loading initial cache file /var/tmp/extension-tests/sdk/gufo-0.41.0-sdk/lib/gufo
 -- Detecting HIP compile features - done
 -- Configuring done (2.4s)
 -- Generating done (0.0s)
--- Build files have been written to: /var/tmp/extension-tests/data/privacy-filter/modules/store/.staging/build
+-- Build files have been written to: /work/data/privacy-filter/modules/store/.staging/build
 [0/2] Re-checking globbed directories...
 [1/13] Building the privacy-filter tokenizer with cargo --frozen (offline; uses crates prepared by cargo fetch --locked or a vendored source)
    Compiling proc-macro2 v1.0.107
@@ -108,17 +108,17 @@ loading initial cache file /var/tmp/extension-tests/sdk/gufo-0.41.0-sdk/lib/gufo
    Compiling derive_builder v0.20.2
    Compiling onig v6.5.3
    Compiling tokenizers v0.23.1
-   Compiling privacy-filter-tokenizer v0.1.0 (/var/tmp/extension-tests/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/tokenizer-rs)
+   Compiling privacy-filter-tokenizer v0.1.0 (/work/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/tokenizer-rs)
     Finished `release` profile [optimized] target(s) in 16.04s
-[2/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/thread_pool.cpp.o
-[3/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/tokenizer.cpp.o
-[4/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/cpu_kernels.cpp.o
+[2/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/work/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/thread_pool.cpp.o
+[3/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/work/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/tokenizer.cpp.o
+[4/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/work/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/cpu_kernels.cpp.o
 [5/13] Building CXX object CMakeFiles/gufo_ext_module_privacy_filter.dir/extensions/gufo_ext_module_privacy_filter/module.cpp.o
-[6/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/model_files.cpp.o
-[7/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/provider.cpp.o
-[8/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/decoding.cpp.o
-[9/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/cpu_backend.cpp.o
-[10/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/var/tmp/extension-tests/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/redactor.cpp.o
+[6/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/work/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/model_files.cpp.o
+[7/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/work/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/provider.cpp.o
+[8/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/work/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/decoding.cpp.o
+[9/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/work/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/cpu_backend.cpp.o
+[10/13] Building CXX object extensions/build/privacy_filter/build/CMakeFiles/gufo_privacy_filter.dir/work/data/privacy-filter/modules/store/.staging/source/src/privacy_filter/redactor.cpp.o
 [11/13] Linking CXX static library extensions/build/privacy_filter/build/libgufo_privacy_filter.a
 [12/13] Linking CXX shared module extension-modules/gufo-ext-privacy_filter.so
-Installed privacy_filter 0.1.0 (/var/tmp/extension-tests/privacy-filter-gufo-extension, sha256 43c7ca90cf81)
+Installed privacy_filter 0.1.0 (/work/privacy-filter-gufo-extension, sha256 43c7ca90cf81)

@@ -1,8 +1,8 @@
 {
- "base": "/var/tmp/extension-tests/data/privacy-filter/ext-cpu-fp32",
+ "base": "/work/data/privacy-filter/ext-cpu-fp32",
  "formats": {
   "bfp16": {
-   "run": "/var/tmp/extension-tests/data/privacy-filter/npu-eval/emu-bfp16",
+   "run": "/work/data/privacy-filter/npu-eval/emu-bfp16",
    "sets": {
     "fixtures": {
      "rows": 5,
@@ -157,7 +157,7 @@
    "gate_pass": true
   },
   "q8x2": {
-   "run": "/var/tmp/extension-tests/data/privacy-filter/npu-eval/emu-q8x2",
+   "run": "/work/data/privacy-filter/npu-eval/emu-q8x2",
    "sets": {
     "fixtures": {
      "rows": 5,
@@ -312,7 +312,7 @@
    "gate_pass": true
   },
   "q8": {
-   "run": "/var/tmp/extension-tests/data/privacy-filter/npu-eval/emu-q8",
+   "run": "/work/data/privacy-filter/npu-eval/emu-q8",
    "sets": {
     "fixtures": {
      "rows": 5,
