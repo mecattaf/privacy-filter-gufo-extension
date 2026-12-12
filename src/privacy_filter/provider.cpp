@@ -77,8 +77,8 @@ public:
     // node (sysfs only: nothing is opened to find out).
     if (!NpuDevicePresent())
       throw std::invalid_argument(
-          "privacy-filter serves on the AMD XDNA NPU only, and this machine "
-          "has none (no amdxdna node under /sys/class/accel)");
+          "privacy-filter serves on the AMD XDNA NPU only: no AMD XDNA NPU on "
+          "this machine (no amdxdna node under /sys/class/accel)");
     backend_ = CreateNpuBackend(files_, npu);
     redactor_ = std::make_unique<Redactor>(
         labels_,

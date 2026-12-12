@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# CPU smoke of the installed module through the Gufo host: one `gufo decide`
+# Smoke of the installed module through the Gufo host (NPU only; the provider
+# does not serve without a device): one `gufo decide`
 # request, then `gufo serve decision` on 127.0.0.1 with good and bad
 # requests to /v1/systemone. With SMOKE_NPU_ABSENT=1 it first checks the
 # NPU option on a machine without an NPU: `gufo decide --npu` and
-# `gufo serve decision --npu` must fail with the provider's message, and
-# the default (CPU) path must still serve. Development tool, not part of
+# `gufo serve decision --npu` must fail with the provider's message. Development tool, not part of
 # the module.
 #
 #   tools/serve_smoke.sh GUFO MODEL_DIR OUT_DIR [PORT]
