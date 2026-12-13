@@ -8,7 +8,7 @@
 set -u
 OUT=${1:?kit output directory}
 # shellcheck source=pfperf-env.sh
-. "${PFPERF_ENV:-/var/tmp/extension-tests/gpu-kit/pfperf-env.sh}"
+. "${PFPERF_ENV:-${PFPERF_WORK:-/work}/gpu-kit/pfperf-env.sh}"
 pf_init "$OUT"
 URL_ROOT=${PFPERF_URL_ROOT:-$W/pfperf-url-smoke}
 export HOME=$URL_ROOT/home GUFO_SDK_DIR=$W/sdk/gufo-0.41.0-sdk/lib/gufo/sdk GUFO_EXTENSIONS_DIR=$URL_ROOT/store

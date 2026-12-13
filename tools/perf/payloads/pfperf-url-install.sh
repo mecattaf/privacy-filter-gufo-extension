@@ -4,14 +4,14 @@
 # empty store for pfperf-url-smoke. Network and a build, so run it off the
 # device lane, under the build lock, once the release commit is public:
 #
-#   flock -w 3600 /var/tmp/extension-tests/locks/build.lock \
+#   flock -w 3600 $PFPERF_WORK/locks/build.lock \
 #     bash pfperf-url-install.sh COMMIT
 #
 # COMMIT is the tagged release commit of the public repository.
 set -u
 COMMIT=${1:?tagged commit}
 REPO=${PFPERF_REPO_URL:-https://github.com/mecattaf/privacy-filter-gufo-extension}
-W=/var/tmp/extension-tests
+W=${PFPERF_WORK:-/work}
 R=${PFPERF_URL_ROOT:-$W/pfperf-url-smoke}
 rm -rf "$R"
 mkdir -p "$R/home" "$R/store"

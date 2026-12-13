@@ -1,0 +1,4 @@
+fixtures: 5 rows; spans differ in 0 rows (only in device-0.1.0: 0, only in device-perf: 0); Viterbi labels differ in 0 rows
+pii300k: 300 rows; spans differ in 0 rows (only in device-0.1.0: 0, only in device-perf: 0); Viterbi labels differ in 0 rows
+spy: 200 rows; spans differ in 0 rows (only in device-0.1.0: 0, only in device-perf: 0); Viterbi labels differ in 0 rows
+adversarial: 40 rows; spans differ in 0 rows (only in device-0.1.0: 0, only in device-perf: 0); Viterbi labels differ in 0 rows

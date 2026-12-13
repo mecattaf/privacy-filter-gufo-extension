@@ -3,14 +3,14 @@
 # Kit step pfperf-ab (device, NPU only). $1 = kit output directory.
 # Interleaved A/B in one job: the baseline build (0.1.0 path with stage
 # timers) against the new build with the sweep's choice, at 300, 4,096, 128
-# and 512 tokens, ROUNDS rounds, base and new alternating. The host is
-# shared with CPU-lane jobs tonight; comparing two builds measured in
-# different jobs mixes code and load. Here both see the same load, so the
+# and 512 tokens, ROUNDS rounds, base and new alternating. A build host
+# shared with other jobs makes two builds measured in different jobs
+# mix code and load. Here both see the same load, so the
 # ratio is the claim; the medians of all rounds are reported per build.
 set -u
 OUT=${1:?kit output directory}
 # shellcheck source=pfperf-env.sh
-. "${PFPERF_ENV:-/var/tmp/extension-tests/gpu-kit/pfperf-env.sh}"
+. "${PFPERF_ENV:-${PFPERF_WORK:-/work}/gpu-kit/pfperf-env.sh}"
 pf_init "$OUT"
 pf_pin "$MODEL/model.safetensors"
 pf_load_choice

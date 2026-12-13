@@ -1,0 +1,10 @@
+{
+ "step": "pfperf-gate",
+ "rc": 0,
+ "started": "2026-12-13T08:21:59Z",
+ "ended": "2026-12-13T08:32:13Z",
+ "peak_gtt": 17235968,
+ "min_avail_kib": 121339468,
+ "contention": false,
+ "note": "payload finished"
+}

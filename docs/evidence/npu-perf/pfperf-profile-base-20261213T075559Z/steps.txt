@@ -1,0 +1,6 @@
+base_head=perf-profile 78b6cf5950598a3394f83b1584c2b078a6e55507
+built from source at bc4c74ad969f256da121031d71d921fcadb55a2e (tools/perf and docs added after; no code change)
+build dir /work/pfperf-base.build
+probe-128 rc=124 seconds=91
+probe-300 rc=124 seconds=91
+total seconds=241 kernel_lines=0

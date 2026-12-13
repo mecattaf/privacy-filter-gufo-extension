@@ -1,0 +1,10 @@
+{
+ "step": "pfperf-two-npu",
+ "rc": 0,
+ "started": "2026-12-13T08:56:57Z",
+ "ended": "2026-12-13T09:02:41Z",
+ "peak_gtt": 34103296,
+ "min_avail_kib": 123378688,
+ "contention": false,
+ "note": "payload finished"
+}

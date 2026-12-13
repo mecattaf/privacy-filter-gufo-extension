@@ -15,10 +15,10 @@
 set -u
 OUT=${1:?kit output directory}
 # shellcheck source=pfperf-env.sh
-. "${PFPERF_ENV:-/var/tmp/extension-tests/gpu-kit/pfperf-env.sh}"
+. "${PFPERF_ENV:-${PFPERF_WORK:-/work}/gpu-kit/pfperf-env.sh}"
 pf_init "$OUT"
 GUARD_MODS=${GUARD_MODS:-$W/qwen3-guard-npu-stream.modules-npu}
-GUARD_MODEL=${GUARD_MODEL:-/opt/models/weights/gufoext-qwen3guard-stream-0.6b}
+GUARD_MODEL=${GUARD_MODEL:-/models/qwen3guard-stream-0.6b}
 GUARD_SOAK=${GUARD_SOAK:-$K/payloads/guard_stream_soak.py}
 PRIVACY_PORT=${PFPERF_PORT:-18971}
 GUARD_PORT=$((PRIVACY_PORT + 1))

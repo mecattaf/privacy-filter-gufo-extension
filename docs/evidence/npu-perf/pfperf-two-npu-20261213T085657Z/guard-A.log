@@ -1,0 +1,1 @@
+{"streams": 1, "seconds": 60, "conversations_done": 170, "pushes": 936, "push_p50_s": 0.0410008430480957, "push_p95_s": 0.04766106605529785, "push_max_s": 0.0502777099609375, "errors": 0, "first_errors": [], "row_count_mismatch": 0, "max_abs_prob_diff_vs_alone": 0.0, "baseline_rows": {"0": 41, "1": 28, "2": 27, "3": 31}, "ok": true}

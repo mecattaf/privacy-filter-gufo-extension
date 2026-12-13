@@ -1,0 +1,54 @@
+{
+ "a": "device-0.1.0",
+ "b": "device-perf",
+ "sets": {
+  "fixtures": {
+   "rows_a": 5,
+   "rows_b": 5,
+   "rows_compared": 5,
+   "rows_missing_in_b": 0,
+   "moved_rows": 0,
+   "spans_only_in_a": 0,
+   "spans_only_in_b": 0,
+   "viterbi_label_rows_differ": 0,
+   "moved_ids": [],
+   "label_ids": []
+  },
+  "pii300k": {
+   "rows_a": 300,
+   "rows_b": 300,
+   "rows_compared": 300,
+   "rows_missing_in_b": 0,
+   "moved_rows": 0,
+   "spans_only_in_a": 0,
+   "spans_only_in_b": 0,
+   "viterbi_label_rows_differ": 0,
+   "moved_ids": [],
+   "label_ids": []
+  },
+  "spy": {
+   "rows_a": 200,
+   "rows_b": 200,
+   "rows_compared": 200,
+   "rows_missing_in_b": 0,
+   "moved_rows": 0,
+   "spans_only_in_a": 0,
+   "spans_only_in_b": 0,
+   "viterbi_label_rows_differ": 0,
+   "moved_ids": [],
+   "label_ids": []
+  },
+  "adversarial": {
+   "rows_a": 40,
+   "rows_b": 40,
+   "rows_compared": 40,
+   "rows_missing_in_b": 0,
+   "moved_rows": 0,
+   "spans_only_in_a": 0,
+   "spans_only_in_b": 0,
+   "viterbi_label_rows_differ": 0,
+   "moved_ids": [],
+   "label_ids": []
+  }
+ }
+}

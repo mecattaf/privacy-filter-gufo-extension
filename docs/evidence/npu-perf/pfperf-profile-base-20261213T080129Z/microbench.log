@@ -1,0 +1,129 @@
+bfpgemm n=1024 k=1024: 32 matrices of 1.12 MiB
+  rows=8 calls=1 same: band 128 tiles 1 median 0.128 ms
+  rows=8 calls=1 stride: band 128 tiles 1 median 0.133 ms
+  rows=8 calls=8 same: band 128 tiles 8 median 0.528 ms
+  rows=8 calls=8 stride: band 128 tiles 8 median 0.412 ms
+  rows=8 calls=32 same: band 128 tiles 32 median 1.845 ms
+  rows=8 calls=32 stride: band 128 tiles 32 median 1.159 ms
+  rows=128 calls=1 same: band 128 tiles 1 median 0.168 ms
+  rows=128 calls=1 stride: band 128 tiles 1 median 0.157 ms
+  rows=128 calls=8 same: band 128 tiles 8 median 0.591 ms
+  rows=128 calls=8 stride: band 128 tiles 8 median 0.455 ms
+  rows=128 calls=32 same: band 128 tiles 32 median 2.181 ms
+  rows=128 calls=32 stride: band 128 tiles 32 median 1.595 ms
+  rows=512 calls=1 same: band 512 tiles 1 median 0.291 ms
+  rows=512 calls=1 stride: band 512 tiles 1 median 0.288 ms
+  rows=512 calls=8 same: band 512 tiles 8 median 1.451 ms
+  rows=512 calls=8 stride: band 512 tiles 8 median 1.135 ms
+  rows=512 calls=32 same: band 512 tiles 32 median 6.727 ms
+  rows=512 calls=32 stride: band 512 tiles 32 median 7.049 ms
+  rows=1536 calls=1 same: band 512 tiles 3 median 0.688 ms
+  rows=1536 calls=1 stride: band 512 tiles 3 median 0.696 ms
+  rows=1536 calls=8 same: band 512 tiles 24 median 4.103 ms
+  rows=1536 calls=8 stride: band 512 tiles 24 median 3.576 ms
+  rows=1536 calls=32 same: band 512 tiles 96 median 12.823 ms
+  rows=1536 calls=32 stride: band 512 tiles 96 median 13.026 ms
+bfpgemm n=2048 k=1024: 32 matrices of 2.25 MiB
+  rows=8 calls=1 distinct: band 128 tiles 2 median 0.158 ms
+  rows=8 calls=8 distinct: band 128 tiles 16 median 0.727 ms
+  rows=8 calls=32 distinct: band 128 tiles 64 median 2.778 ms
+  rows=128 calls=1 distinct: band 128 tiles 2 median 0.219 ms
+  rows=128 calls=8 distinct: band 128 tiles 16 median 0.982 ms
+  rows=128 calls=32 distinct: band 128 tiles 64 median 3.128 ms
+  rows=512 calls=1 distinct: band 512 tiles 2 median 0.401 ms
+  rows=512 calls=8 distinct: band 512 tiles 16 median 2.139 ms
+  rows=512 calls=32 distinct: band 512 tiles 64 median 8.231 ms
+  rows=1536 calls=1 distinct: band 512 tiles 6 median 0.975 ms
+  rows=1536 calls=8 distinct: band 512 tiles 48 median 6.770 ms
+  rows=1536 calls=32 distinct: band 512 tiles 192 median 23.060 ms
+bfpgemm n=1024 k=2048: 32 matrices of 2.25 MiB
+  rows=8 calls=1 same: band 128 tiles 1 median 0.159 ms
+  rows=8 calls=1 stride: band 128 tiles 1 median 0.155 ms
+  rows=8 calls=8 same: band 128 tiles 8 median 0.721 ms
+  rows=8 calls=8 stride: band 128 tiles 8 median 0.556 ms
+  rows=8 calls=32 same: band 128 tiles 32 median 3.216 ms
+  rows=8 calls=32 stride: band 128 tiles 32 median 2.487 ms
+  rows=128 calls=1 same: band 128 tiles 1 median 0.279 ms
+  rows=128 calls=1 stride: band 128 tiles 1 median 0.290 ms
+  rows=128 calls=8 same: band 128 tiles 8 median 1.399 ms
+  rows=128 calls=8 stride: band 128 tiles 8 median 1.176 ms
+  rows=128 calls=32 same: band 128 tiles 32 median 5.031 ms
+  rows=128 calls=32 stride: band 128 tiles 32 median 4.473 ms
+  rows=512 calls=1 same: band 512 tiles 1 median 0.869 ms
+  rows=512 calls=1 stride: band 512 tiles 1 median 0.563 ms
+  rows=512 calls=8 same: band 512 tiles 8 median 3.297 ms
+  rows=512 calls=8 stride: band 512 tiles 8 median 3.142 ms
+  rows=512 calls=32 same: band 512 tiles 32 median 12.117 ms
+  rows=512 calls=32 stride: band 512 tiles 32 median 14.029 ms
+  rows=1536 calls=1 same: band 512 tiles 3 median 1.173 ms
+  rows=1536 calls=1 stride: band 512 tiles 3 median 1.161 ms
+  rows=1536 calls=8 same: band 512 tiles 24 median 8.821 ms
+  rows=1536 calls=8 stride: band 512 tiles 24 median 9.219 ms
+  rows=1536 calls=32 same: band 512 tiles 96 median 37.096 ms
+  rows=1536 calls=32 stride: band 512 tiles 96 median 39.731 ms
+bfpgemm n=5120 k=2048: 32 matrices of 11.25 MiB
+  rows=8 calls=1 distinct: band 128 tiles 5 median 0.666 ms
+  rows=8 calls=8 distinct: band 128 tiles 40 median 3.625 ms
+  rows=8 calls=32 distinct: band 128 tiles 160 median 14.241 ms
+  rows=128 calls=1 distinct: band 128 tiles 5 median 0.710 ms
+  rows=128 calls=8 distinct: band 128 tiles 40 median 3.177 ms
+  rows=128 calls=32 distinct: band 128 tiles 160 median 12.218 ms
+  rows=512 calls=1 distinct: band 512 tiles 5 median 0.919 ms
+  rows=512 calls=8 distinct: band 512 tiles 40 median 6.142 ms
+  rows=512 calls=32 distinct: band 512 tiles 160 median 23.625 ms
+  rows=1536 calls=1 distinct: band 512 tiles 15 median 2.292 ms
+  rows=1536 calls=8 distinct: band 512 tiles 120 median 18.127 ms
+  rows=1536 calls=32 distinct: band 512 tiles 480 median 71.395 ms
+bfpgemm n=5120 k=4096: 22 matrices of 22.50 MiB
+  rows=8 calls=1 distinct: band 128 tiles 5 median 0.655 ms
+  rows=8 calls=8 distinct: band 128 tiles 40 median 4.515 ms
+  rows=8 calls=32 distinct: band 128 tiles 160 median 17.101 ms
+  rows=128 calls=1 distinct: band 128 tiles 5 median 0.774 ms
+  rows=128 calls=8 distinct: band 128 tiles 40 median 4.865 ms
+  rows=128 calls=32 distinct: band 128 tiles 160 median 19.292 ms
+  rows=512 calls=1 distinct: band 512 tiles 5 median 1.277 ms
+  rows=512 calls=8 distinct: band 512 tiles 40 median 9.330 ms
+  rows=512 calls=32 distinct: band 512 tiles 160 median 36.720 ms
+  rows=1536 calls=1 distinct: band 512 tiles 15 median 3.505 ms
+  rows=1536 calls=8 distinct: band 512 tiles 120 median 27.454 ms
+  rows=1536 calls=32 distinct: band 512 tiles 480 median 110.640 ms
+q8gemm n=1280 codes=640: 128 matrices of 1.33 MiB
+  rows=8 calls=1: jobs 1 median 0.146 ms
+  rows=8 calls=32: jobs 32 median 2.982 ms
+  rows=8 calls=128: jobs 128 median 11.628 ms
+  rows=16 calls=1: jobs 1 median 0.174 ms
+  rows=16 calls=32: jobs 32 median 4.563 ms
+  rows=16 calls=128: jobs 128 median 15.512 ms
+  rows=64 calls=1: jobs 4 median 0.457 ms
+  rows=64 calls=32: jobs 128 median 17.071 ms
+  rows=64 calls=128: jobs 512 median 67.327 ms
+q8gemm n=1280 codes=1280: 128 matrices of 1.99 MiB
+  rows=8 calls=1: jobs 1 median 0.215 ms
+  rows=8 calls=32: jobs 32 median 4.260 ms
+  rows=8 calls=128: jobs 128 median 18.399 ms
+  rows=16 calls=1: jobs 2 median 0.324 ms
+  rows=16 calls=32: jobs 64 median 8.914 ms
+  rows=16 calls=128: jobs 256 median 41.229 ms
+  rows=64 calls=1: jobs 8 median 1.213 ms
+  rows=64 calls=32: jobs 256 median 46.482 ms
+  rows=64 calls=128: jobs 1024 median 181.840 ms
+q8gemm n=640 codes=640: 128 matrices of 0.80 MiB
+  rows=8 calls=1: jobs 1 median 0.168 ms
+  rows=8 calls=32: jobs 32 median 2.852 ms
+  rows=8 calls=128: jobs 128 median 12.533 ms
+  rows=16 calls=1: jobs 1 median 0.200 ms
+  rows=16 calls=32: jobs 32 median 5.452 ms
+  rows=16 calls=128: jobs 128 median 18.958 ms
+  rows=64 calls=1: jobs 4 median 0.537 ms
+  rows=64 calls=32: jobs 128 median 17.304 ms
+  rows=64 calls=128: jobs 512 median 73.776 ms
+q8gemm n=640 codes=1280: 128 matrices of 1.20 MiB
+  rows=8 calls=1: jobs 1 median 0.195 ms
+  rows=8 calls=32: jobs 32 median 4.122 ms
+  rows=8 calls=128: jobs 128 median 15.208 ms
+  rows=16 calls=1: jobs 2 median 0.309 ms
+  rows=16 calls=32: jobs 64 median 8.198 ms
+  rows=16 calls=128: jobs 256 median 30.607 ms
+  rows=64 calls=1: jobs 8 median 0.947 ms
+  rows=64 calls=32: jobs 256 median 30.763 ms
+  rows=64 calls=128: jobs 1024 median 124.297 ms

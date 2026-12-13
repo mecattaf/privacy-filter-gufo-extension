@@ -1,8 +1,9 @@
 # Performance of the privacy_filter NPU path (0.1.0 and 0.2.0)
 
-Status: **skeleton, plus the CPU-side facts of 0.2.0** (host-stage changes, the fast-kernel decision, the pack arithmetic). Every table cell below is empty or marked "not run yet"
-until a device step fills it in; a figure appears only with its label and the
-kit output directory that measured it. Labels: measured / computed / read /
+Status: **measured on the device, 2026-12-13** (Strix Halo NPU, Linux
+7.4.0-rc6, `amdxdna`, firmware 1.1.2.65, Gufo 0.41.0). Every figure carries its
+label and the kit job that measured it; the job outputs are in
+`evidence/npu-perf/<job>/`. Labels: measured / computed / read /
 assumed / not run.
 
 ## 1. Method
@@ -170,7 +171,38 @@ instead of 1,024 (section 2 unit costs). The process CPU time falls 5-26%, not
 by half: attention stays on the host and BfpGemm's worker threads spin while the
 NPU runs.
 
-### 4.2 The sweep (choice of geometry, threads and switches)
+### 4.2 Served through the installed module (evidence b and c)
+
+Kit job `pfperf-serve-20261213T085032Z`: the release build (1ea3566, tables
+released per layer) installed into an empty store, `gufo serve decision` with
+no provider option, `tools/perf/load_client.py` against it. CPU lane idle (no
+`overlap`). Request sizes are the client's fixed texts of about 128, 300 and
+512 tokens (token counts estimated by the client from the text length).
+Server CPU: utime + stime of the server process over each load run.
+
+| Measure | 0.1.0 (`priv-npu-dt-20261213T012203Z`) | 0.2.0 |
+|---|---:|---:|
+| load to ready (weights in the page cache) | 2.0 s | 2.5 s |
+| `gufo decide`, example request | 3 spans | 3 spans (decision 60 ms) |
+| 128-token requests, 20 sequential: p50 / p95 | not measured | 101 / 107 ms (9.8 requests/s) |
+| 300-token requests, 50 sequential: p50 / p95 | not measured | **125 / 129 ms** (8.0 requests/s, 2,400 tokens/s) |
+| 512-token requests, 20 sequential: p50 / p95 | not measured | 162 / 168 ms (6.1 requests/s, 3,138 tokens/s) |
+| 300-token requests, concurrency 4 for 60 s | not measured | 485 requests, 8.0 requests/s, p50 / p95 497 / 511 ms (one request at a time; the rest wait) |
+| server CPU per 1,000 tokens (128 / 300 / 512 / 300 at concurrency 4) | not measured | 1.23 / 1.46 / 1.46 / 1.46 s |
+| resident while serving, VmRSS / VmHWM | about 8 GiB / 8.0 GiB | **3.08 / 3.27 GiB** |
+| service check (gate 6): peak resident, limit 4 GiB | 8.30 GiB: **fails** | **3.48 GiB: passes** |
+| 24 concurrent requests equal to sequential | 24/24 | 24/24 |
+| one 131,072-character request | 200 in 18.9 s | 200 in 12.7 s (3,551 spans, as 0.1.0) |
+| VmLck | not sampled | 0 (BfpGemm arenas are driver buffers, not mlocked pages) |
+
+The first serve run of the night (`pfperf-serve-20261213T083224Z`, build
+f8b2938, tables released only after the last layer) gave the same latencies
+(p50 122 ms at 300 tokens) and the same 3.07 GiB while serving, but a 5.32 GiB
+peak during load, so gate 6 failed there. Releasing each layer's expert tables
+right after its upload (1ea3566) removed that peak; the gate was rerun on that
+build (`pfperf-gate-20261213T084441Z`, identical results).
+
+### 4.3 The sweep (choice of geometry, threads and switches)
 
 Kit job `pfperf-sweep-20261213T080543Z`, new build, one process per geometry
 and size, 5 timed runs, median of runs 1-4, 8 threads. **Measured under
@@ -214,7 +246,7 @@ whole pack (4 gate/up or 8 down experts' outputs), so the expert Gemms take
 259 + 238 ms against 170 + 93 ms at 1x1x1 in the same job; at short windows the
 saving of nearly empty tiles is larger than that cost.
 
-### 4.3 CPU-side facts of 0.2.0 (cpu-tested; emulated Gemm, shared host, read the ratios)
+### 4.4 CPU-side facts of 0.2.0 (cpu-tested; emulated Gemm, shared host, read the ratios)
 
 | Host stage, ms at 300 / 4,096 tokens | 0.1.0 path | 0.2.0 |
 |---|---:|---:|
@@ -234,54 +266,89 @@ Device figures: sections 4.1 and 4.2.
 
 ## 5. Number format: bfp16 against q8 and q8x2
 
-Served format stays bfp16 unless step `pfperf-q8` shows otherwise.
+Kit job `pfperf-q8-20261213T083612Z` (CPU lane idle): `privacy_filter_probe` on
+the device, geometry 1x1x1 (packs need bfp16), one fresh process per format and
+size, the same window 6 times so the Q8Gemm instruction buffers are created on
+the first run and the later runs are the cached steady state; median of runs
+1-5. bfp16 rows from the A/B job (section 4.1). Measured.
 
-| Format | Emulated quality against FP32 (CPU) | Device ms at 128 / 300 / 512 tokens (steady state) | Note |
-|---|---|---|---|
-| bfp16 (chosen configuration) | -0.20 / -0.22 point (measured on CPU) | not run yet | |
-| q8 | -0.07 point (measured on CPU) | not run yet | one plane |
-| q8x2 | 0 (measured on CPU) | 281-777 tokens/s on 0.1.0, then ENOSPC (measured) | two planes |
+| Format | Emulated quality against FP32 (CPU) | Device ms at 128 / 300 / 512 tokens, steady state | Resident | Load |
+|---|---|---:|---:|---:|
+| **bfp16, 0.2.0 (3x4x8)** | -0.20 / -0.22 point; on the device -0.20 / -0.29 | **97.5 / 118.5 / 158.0** | 2.93 GiB | 2.5 s |
+| bfp16, 0.1.0 layout (1x1x1) | same spans as 3x4x8 (section 4.3) | 93.5 / 203.5 / 240.5 | 7.91 GiB | 1.9 s |
+| q8 (one plane) | -0.07 / 0 point | 124 / 237 / 359 | 2.83 GiB | 6.2 s |
+| q8x2 (two planes) | 0 / 0 point | 181 / 367 / 590 | 3.91 GiB | 11.4 s |
 
-Method: geometry 1x1x1 (packs are not supported for Q8), one fresh process per
-format and size, the same window repeated 6 times so the Q8Gemm instruction
-buffers are created once and the later runs are the cached steady state. Q8Gemm
-keeps one instruction buffer per distinct call list and never frees one (draft
-issue A): a served model with varying request lengths runs into ENOSPC. Rule: if
-one-plane q8 beats the chosen bfp16 configuration by more than 20% at 300 tokens,
-a fixed-call-list Q8 design is the next release; otherwise bfp16 is confirmed.
-The Q8 unit cost per job comes from the microbench. Not run yet.
+Q8Gemm unit cost (microbench, section 2): 89-182 us per job, against 36-89 us
+per BfpGemm tile on the 128-row program. No ENOSPC here: every process repeats
+one window, so it creates one set of instruction buffers. A served model sees
+varying request lengths and creates a new set per new shape, which is what ran
+out of buffer space in 0.1.0 (draft issue A).
+
+**Answer: bfp16 is the right format for this model on this NPU.** One-plane q8
+is 2.0 times slower than the 0.2.0 bfp16 configuration at 300 tokens (237
+against 118.5 ms; the rule asked for q8 to be more than 20% faster), and it is
+slower than the 0.1.0 bfp16 layout at every size too (124 / 237 / 359 against
+94 / 204 / 241 ms). q8 cannot use the packed layout, and its per-job cost is
+above a bfp16 tile.
+The fixed-call-list Q8 design is therefore not proposed as the next release;
+q8 would only matter for quality, and bfp16's recall loss (0.2-0.3 point) is
+inside the gate.
 
 ## 6. Running beside other models
 
-Measured with the served process and the load client (kit steps `pfperf-serve`
-and `pfperf-two-npu`).
+This is what matters for running the filter in tandem with other models:
+what it holds while it waits, what it takes while it works, and what happens
+when a second model uses the NPU.
 
-- Memory: resident, peak resident and locked memory of the serving process, idle
-  and under load (section 4); the second NPU user's own figures. Not run yet.
-- CPU per 1,000 tokens: server process CPU seconds over a load run divided by
-  the tokens served. Not run yet.
-- Second NPU user: Qwen3Guard-Stream-0.6B serving on the NPU
-  (`gufo serve decision --npu`) beside privacy_filter.
+- **Memory** (section 4.2, measured): 3.08 GiB resident while serving, 3.48
+  GiB peak at load (0.1.0: 8.30 GiB). VmLck stays 0; the NPU buffers are
+  driver buffer objects. Host `MemAvailable` falls by about 3 GiB at load.
+- **Host CPU** (section 4.2, measured): 1.2-1.5 CPU-seconds per 1,000 tokens.
+  An idle server uses no CPU. A server kept busy with 300-token requests (8
+  per second, 2,400 tokens/s) keeps about 3.5 cores busy: attention, routing
+  and SwiGLU run on 8 host threads, and BfpGemm's worker threads wait for the
+  NPU on the CPU. At a few requests per second the cost is about 0.4
+  CPU-seconds per 300-token request.
+- **Second NPU user** (kit job `pfperf-two-npu-20261213T085657Z`, CPU lane
+  idle, measured): Qwen3Guard-Stream-0.6B serving on the NPU (`gufo serve
+  decision --npu`, the installed module of the guard extension, 1 stream)
+  beside privacy_filter (`gufo serve decision`, 300-token requests, one at a
+  time), each phase 60 s:
 
 | Phase | Guard-Stream | privacy_filter |
 |---|---|---|
-| A guard alone, 60 s | pushes/s, p50, p95: not run yet | - |
-| B privacy alone, 60 s of 300-token requests | - | requests/s, tokens/s, p50, p95: not run yet |
-| C both loaded, 60 s | not run yet | not run yet |
-| D both up, only privacy loaded (idle neighbour) | idle | not run yet |
+| A guard alone | 15.6 pushes/s, p50 41 ms, p95 48 ms, 0 errors | - |
+| B privacy alone | - | 8.0 requests/s (2,403 tokens/s), p50 124 ms, p95 131 ms, 0 errors |
+| C both loaded at once | 4.6 pushes/s, p50 44 ms, p95 407 ms, 0 errors | 4.4 requests/s (1,315 tokens/s), p50 227 ms, p95 233 ms, 0 errors |
+| D both servers up, only privacy loaded (idle neighbour) | idle | 8.1 requests/s (2,426 tokens/s), p50 123 ms, p95 128 ms |
 
-  Whether both servers reached ready (the driver accepted both hardware
-  contexts) and any driver error text: not run yet.
-- GPU and NPU at once: **prepared, not run.** The payload exists outside the
+  Both servers reached ready with the other one running (the driver accepted
+  both hardware contexts: one BfpGemm instance here, the guard's own); no
+  `amdxdna` or amdgpu line in the kernel log; resident 3.05 GiB (privacy) and
+  1.58 GiB (guard). Reading: **the NPU is time-shared, not partitioned.** With
+  both saturating it, privacy keeps 55% of its throughput and the guard 29%,
+  and the guard's p95 latency grows from 48 to 407 ms while a privacy window
+  holds the device. **A resident but idle neighbour costs nothing** (phase D equals B).
+  Two NPU models can therefore stay loaded side by side; they slow each other
+  only while both are busy.
+- **GPU and NPU at once: prepared, not run.** The payload exists outside the
   repository and the kit's payload directory and refuses to start without the
   owner's explicit approval. Running GPU and NPU work together can hang the
   machine (ROCm/TheRock issue 8709) and the fabric-clock hold is not deployed on
-  this host. No figure about it exists.
+  this host. No figure about it exists. This is the case of the filter running
+  beside a GPU-served language model; it is the owner's decision, not measured.
 
 ## 7. Not run
 
-Everything above marked "not run yet" until its step ran. Standing list for the
-release: the GPU+NPU concurrent run (prepared, not run, owner's decision); a long
-soak; a quiet-host repeat if the host was busy; attention on the NPU and request
-batching in the provider (measured by `--bench-batch` only; not built); the
-upstream asks A, B and C (drafted, not posted).
+- GPU and NPU work at once (prepared, not run: the owner's decision; section 6).
+- A long soak of the server (the longest served run was 60 s at concurrency 4)
+  and windows above 4,096 tokens other than the adversarial set's long rows.
+- Attention on the NPU (the largest host stage: 562 ms of the 0.1.0 path's
+  1,455 ms at 4,096 tokens) and request batching in the provider (measured by
+  `--bench-batch 4` only: 1.6 times the throughput at 300 tokens; not built).
+- A geometry chosen per window size (packed for short windows, 1x1x1 for long
+  ones) would need both layouts uploaded; not built.
+- The upstream asks A, B and C (drafted, not posted).
+- A quiet-host rerun of the baseline profile (section 2): the CPU lane stayed
+  busy then; the A/B job of section 4.1 is the quiet-host comparison.

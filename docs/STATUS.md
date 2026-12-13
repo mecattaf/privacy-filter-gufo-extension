@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-13 (0.2.0 section added; its device rows are **not run yet**). Evidence labels: **written** (code exists, not
+Updated 2026-12-13 (0.2.0 measured on the device: section "0.2.0 on the device"). Evidence labels: **written** (code exists, not
 compiled), **compiled**, **cpu-tested** (run on CPU, result observed),
 **reference-captured** (output of the official runtime recorded),
 **measured**, **emulated (format-level), not device** (NPU number formats
@@ -250,7 +250,8 @@ pinned, NPU-PLAN.md section 3). Host `MemAvailable` fell by 4.9 GiB at load
 (serve log). The GPU's GTT counter stayed below 26 MB in every job: the NPU
 buffers do not count there. Not done in 0.1.0: releasing the mapped expert tables
 after the upload, which would lower resident memory by about 2.5 GB (0.2.0
-does it; not run yet on the device).
+does it per layer: 3.08 GiB while serving, 3.48 GiB peak; section "0.2.0 on
+the device").
 
 Device time: 586 s for the first probe job (most of it the cold bfp16
 load), 513 s for the probe, serve, device test, both evaluations and both
@@ -262,10 +263,10 @@ while this job waited for the device lock).
 
 ## 0.2.0: packed experts, one instance, host workspace (privacy-npu-perf)
 
-Work after the 0.1.0 device runs, CPU only. Nothing here ran on an NPU or a
-GPU: every device figure of 0.2.0 is **not run yet** and sits beside the
-0.1.0 figure it is meant to replace. Evidence directory of the CPU parts:
-`evidence/perf-profile/`; the device steps are in [RECIPES.md](RECIPES.md).
+Work after the 0.1.0 device runs: the CPU part below, then the device runs
+of the next section. Evidence directory of the CPU parts:
+`evidence/perf-profile/` and `evidence/perf-integrate/`; the device steps are
+in [RECIPES.md](RECIPES.md), their output in `evidence/npu-perf/`.
 Environment: the same build host and toolchain as above (shared host, so read
 ratios, not last digits); builds under the build lock, tests under the
 reference lock through the runtime-isolation wrapper.
@@ -274,9 +275,9 @@ reference lock through the runtime-isolation wrapper.
 | --- | --- | --- | --- |
 | Stage timers (`profile.hpp`, 21 stages incl. `pack_rows` and `unpack`; `--profile`, `--bench-text`, `profile_report.py`) | none | present; null pointer = original path, identical logits checksum `45c8eff4f67cdf76` and identical spans with and without it | cpu-tested |
 | Expert layout | one matrix per expert (1x1x1): 128 + 128 matrices per layer, two BfpGemm instances, arenas 2 x 1,826,095,104 B | packs of 3 x 4 x 8 members: 11 gate/up (5,120 x 1,920) + 6 down matrices per layer, one instance, arena 1,632,632,832 B (1.52 GiB) | computed (`privacy_filter.npu_unit`, exact for six geometries) |
-| Pinned memory | 4.92 GiB (planned 5.29 GB incl. staging) | about 2.3 GiB: arena + 780 MiB staging (one instance) | computed; device: not run yet |
-| Resident when serving | 8.30 GiB (measured) | target 3.5 GiB; expert tables released after upload | device: not run yet |
-| Hardware contexts | up to 4 (two instances) | up to 2 | read; device: not run yet |
+| Pinned memory | 4.92 GiB (planned 5.29 GB incl. staging) | about 2.3 GiB: arena + 780 MiB staging (one instance) | computed (VmLck is 0 on the device: the arenas are driver buffers) |
+| Resident when serving | 8.30 GiB peak (measured) | 3.08 GiB serving, 3.48 GiB peak; expert tables released per layer at load | measured |
+| Hardware contexts | up to 4 (two instances) | up to 2 | read |
 | Tiles per window at 300 tokens, evenly spread routing | 2,500 to 3,000 | about 700 (88 per layer, fill 88%) | computed |
 | Packed product against member product | - | 0 of 30,720 outputs differ, all 12 gate/up and 24 down member positions (wide 5,120 x 1,920 emulation) | cpu-tested |
 | Pack geometries 6x4x8, 3x2x4, 1x1x1 against 3x4x8 | - | logits, log-probabilities and spans of the 23 reference cases bit-identical, bfp16 and fp32; fp32 with reference kernels bit-identical to the CPU backend | cpu-tested |
@@ -284,8 +285,8 @@ reference lock through the runtime-isolation wrapper.
 | `ForwardBatch` of 4 windows against 4 `Forward` calls | - | bit-identical (fp32 and bfp16); not used by the provider | cpu-tested |
 | Host workspace, emulated host stages at 300 / 4,096 tokens (ms, medians, 8 threads) | expert_gather 3.6 / 356, weighted_sum 1.6 / 193, qkv_bias_rope 1.1 / 41.7, attention 56.7 / 842 | 0.6 / 8.6, 1.6 / 14.4, 0.9 / 8.7, 48.6 / 570 | cpu-tested (shared host) |
 | Fast host kernels (`host_kernels = fast`) | - | max abs logit difference 2.45, argmax equal on 7,529 of 7,529 tokens, 22 of 23 cases keep their spans, the 5 fixtures keep theirs; no measurable host gain, so **off** (QUALITY.md section 9) | cpu-tested |
-| Plain `y` path (`--no-epilogue`), small band, `--bench-batch`, thread sweep | - | implemented as switches | device timing: not run yet |
-| Device test (`privacy_filter.npu_device`): device against emulation for the default pack, packed against 1x1x1 on layer 0, epilogue against `y` | 0.1.0 device test passed (above) | compiled | not run yet |
+| Plain `y` path (`--no-epilogue`), small band, `--bench-batch`, thread sweep | - | implemented as switches; device timings in the next section | measured |
+| Device test (`privacy_filter.npu_device`): device against emulation for the default pack, packed against 1x1x1 on layer 0, epilogue against `y` | 0.1.0 device test passed (above) | passed on the device (next section) | measured |
 | CPU suite (`-L cpu`, with the model) | 5 of 5 | 5 of 5 (`npu_forward` now takes about 160 s at 8 threads: it builds eight more emulated backends) | cpu-tested |
 | Install of the tree into an empty store | - | `gufo extension install` succeeds without a device; `gufo diagnose --section extensions` lists `privacy_filter 0.2.0` and the provider `privacy-filter` | measured (no device) |
 | Q8 formats | not served; ENOSPC on the device | not served; accepted only with packs 1x1x1 (the tools default to it) | cpu-tested |
@@ -298,6 +299,31 @@ emulation has no zero K padding chunks, so where the device stores bf16 -0.0
 it turns +0.0 on a later zero chunk (sign of zero only, the same for every
 layout); the old probe's `--jsonl` crashed on a `{"repeat": ...}` line and
 is fixed.
+
+## 0.2.0 on the device (privacy-npu-perf, 2026-12-13)
+
+Strix Halo XDNA NPU, Linux 7.4.0-rc6, `amdxdna`, firmware 1.1.2.65, Gufo
+0.41.0, bfp16, through the build host's device lock; no job opened the GPU.
+Each row names its kit job; the output is in `evidence/npu-perf/<job>/`.
+Release configuration chosen by the sweep: pack 3x4x8, 8 threads, epilogue,
+reference host kernels, no small band (all compiled defaults, so the measured
+build is the shipped one). Release build: 1ea3566 (per-layer table release);
+the earlier jobs ran f8b2938, which differs only in when the expert tables are
+released at load.
+
+| Step (kit job) | Result | Label |
+| --- | --- | --- |
+| Baseline profile, 0.1.0 path with stage timers (`pfperf-profile-base-20261213T080129Z`) | 98 / 196 / 229 / 1,455 ms at 128 / 300 / 512 / 4,096 tokens; short windows NPU-bound (expert Gemms 66-74%), the 4,096 window 85% host (attention 562 ms, expert_gather 214, allocation 228); microbench unit costs of BfpGemm and Q8Gemm (PERF.md section 2). Overlapped CPU-lane jobs | measured |
+| First try of that step (`pfperf-profile-base-20261213T075559Z`) | stopped: each probe waited on NFS page-ins past its 90 s limit while another job churned the page cache. Fixed in the payloads (011f66f): the job pins the weights in the page cache (mlockall on a read-only mapping), as the 0.1.0 runs did | measured |
+| Geometry and switch sweep (`pfperf-sweep-20261213T080543Z`) | 3x4x8 chosen by the written rule (PERF.md section 4.3); 8 threads; epilogue kept (plain `y` path 2.1 times slower); small band and fast kernels within 2%: off; `--bench-batch 4` 116 ms per 300-token window (1.6x throughput, not used by the provider). Same logits checksum for all five geometries. Overlapped CPU-lane jobs: ratios only | measured |
+| 0.1.0 path against 0.2.0, interleaved in one job (`pfperf-ab-20261213T081222Z`, CPU lane idle) | 128 tokens 93.5 / 97.5 ms (0.96x), **300 tokens 203.5 / 118.5 ms (1.72x)**, 512 tokens 240.5 / 158.0 ms (1.52x), 4,096 tokens 1,447.5 / 917.5 ms (1.58x); probe resident 7.91 / 2.93 GiB | measured |
+| Gates (`pfperf-gate-20261213T082159Z` at f8b2938, `pfperf-gate-20261213T084441Z` at 1ea3566) | `privacy_filter.npu_device` passed: device against emulation as 0.1.0 (logits 9.5e-6, argmax 2/7,529, fixtures 5/5), 3x4x8 against 1x1x1 and epilogue against `y` bit-equal in 21/21 cases; number-format gate passes (-0.20 / -0.29 point, fixtures unchanged); spans equal to the 0.1.0 device run in 545 of 545 rows | measured |
+| Served (`pfperf-serve-20261213T085032Z`, 1ea3566 installed into an empty store) | `gufo decide` 3 spans; serve smoke passed; 24/24 concurrent equal sequential; 131,072 characters 200 in 12.7 s; 300-token requests p50 / p95 125 / 129 ms; 3.08 GiB serving, 3.48 GiB peak (gate 6 passes); server CPU 1.23-1.46 s per 1,000 tokens | measured |
+| Number formats (`pfperf-q8-20261213T083612Z`) | q8 124 / 237 / 359 ms and q8x2 181 / 367 / 590 ms at 128 / 300 / 512 tokens (steady state, 1x1x1): bfp16 stays the format | measured |
+| CPU suite at 1ea3566 (`-L cpu`, with the model) | 5 of 5 | cpu-tested |
+
+Device time of this work: about 21 minutes before the second-NPU-user step.
+No amdgpu or `amdxdna` line in any job's kernel log.
 
 ## Observations
 
@@ -315,8 +341,8 @@ is fixed.
 - On the NPU: a second process using the NPU at the same time (N1's second
   run), the 32,768-token bench, a long soak of the server (bfp16 has no
   per-request cache, but its memory over hours is not measured), GPU and NPU
-  work at once, a quiet host, and, for 0.2.0, every device figure (section
-  "0.2.0": not run yet).
+  work at once, and a quiet host for 0.1.0 (0.2.0's A/B and serve jobs ran
+  with the CPU lane idle).
 - Gufo upstream: BfpGemm's `Plan` could refuse batch strides above 2^20
   words itself, and Q8Gemm's instruction cache needs a bound before Q8
   experts can be served; this extension works around the first and does not

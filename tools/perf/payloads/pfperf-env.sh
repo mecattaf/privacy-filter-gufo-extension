@@ -7,7 +7,7 @@
 # VmRSS/VmHWM/VmLck of served processes every 0.2 s and keeps the kernel's
 # amdxdna and amdgpu lines of its own time span. No payload opens the GPU.
 export LC_ALL=C
-W=/var/tmp/extension-tests
+W=${PFPERF_WORK:-/work}
 K=$W/gpu-kit
 SRC=$W/pfperf                      # source tree of the build under test
 BUILD=$SRC.build
@@ -15,7 +15,7 @@ MODS=$SRC.modules                  # installed module: $MODS/home, $MODS/store
 BASE_BUILD=$W/pfperf-base.build    # 0.1.0 path with stage timers (baseline)
 BIN=$BUILD/extensions/build/privacy_filter/build
 BASE_BIN=$BASE_BUILD/extensions/build/privacy_filter/build
-MODEL=/opt/models/weights/gufoext-privacy-filter
+MODEL=${PFPERF_MODEL:-/models/openai-privacy-filter}
 DATA=$W/data/privacy-filter
 PY=$W/venv/python/bin/python3
 GUFO=$W/sdk/gufo-0.41.0/bin/gufo

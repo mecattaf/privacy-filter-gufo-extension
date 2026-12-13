@@ -1,0 +1,10 @@
+{
+ "step": "pfperf-q8",
+ "rc": 0,
+ "started": "2026-12-13T08:36:12Z",
+ "ended": "2026-12-13T08:41:07Z",
+ "peak_gtt": 17235968,
+ "min_avail_kib": 123847164,
+ "contention": false,
+ "note": "payload finished"
+}

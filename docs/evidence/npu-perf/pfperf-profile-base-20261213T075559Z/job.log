@@ -1,0 +1,2 @@
+job pfperf-profile-base start 2026-12-13T07:55:59Z lane=gpu payload=/work/gpu-kit/payloads/pfperf-profile-base.sh max=600 need=10GiB wait=3600s
+admitted: slot=gpu need=10GiB running cpu jobs=33GiB device share=0GiB at 07:55:59Z

@@ -1,0 +1,15 @@
+pin: mlockall rc=0 errno=0 bytes=2798989498 seconds=2.3  waited=3s
+base_head=perf-profile 78b6cf5950598a3394f83b1584c2b078a6e55507
+built from source at bc4c74ad969f256da121031d71d921fcadb55a2e (tools/perf and docs added after; no code change)
+build dir /work/pfperf-base.build
+probe-128 rc=0 seconds=6
+probe-300 rc=0 seconds=4
+probe-512 rc=0 seconds=3
+probe-4096 rc=0 seconds=10
+probe-text-300 rc=0 seconds=4
+microbench rc=0 seconds=92
+gufoprofile-128 rc=0 seconds=6
+gufoprofile-300 rc=0 seconds=8
+gufoprofile-512 rc=0 seconds=7
+gufoprofile-4096 rc=0 seconds=27
+total seconds=170 kernel_lines=0

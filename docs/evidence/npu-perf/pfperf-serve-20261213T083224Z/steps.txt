@@ -1,0 +1,19 @@
+pin: mlockall rc=0 errno=0 bytes=2798989498 seconds=0.1  waited=1s
+head=perf f8b2938fd40fa5e9fdfbd3f80c9b2e0c4713837d
+source /work/pfperf (git archive of this head)
+build /work/pfperf.build, built at ca47ccb996e28121efd55f141ad26355fcb7b602 (code identical; only docs, evidence and registry README changed after it)
+modules /work/pfperf.modules/{home,store}
+011f66f payloads pin
+decide rc=0 seconds=3
+serve-smoke rc=0 seconds=6
+service-check rc=0 seconds=17
+serve ready: ready 2
+load-128-seq20 rc=0 seconds=2
+load-128-seq20 server_cpu_ticks=303 (100 ticks per second)
+load-512-seq20 rc=0 seconds=4
+load-512-seq20 server_cpu_ticks=1471 (100 ticks per second)
+load-300-seq50 rc=0 seconds=6
+load-300-seq50 server_cpu_ticks=2217 (100 ticks per second)
+load-300-c4-60s rc=0 seconds=61
+load-300-c4-60s server_cpu_ticks=20936 (100 ticks per second)
+total seconds=102 kernel_lines=0

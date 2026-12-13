@@ -4,7 +4,7 @@ Updated 2026-12-11; device results of 2026-12-13 are in STATUS.md "NPU on
 the device" and QUALITY.md section 8. Section 7 (0.2.0, packed experts, one
 BfpGemm instance) was added afterwards; sections 3 and 5 describe the 0.1.0
 layout (pack geometry 1x1x1, which the code still supports) and are kept as
-the baseline. Every device figure of section 7 is **not run yet**. Evidence labels as in [STATUS.md](STATUS.md). **Nothing in
+the baseline. Section 7 was measured on the device on 2026-12-13 (PERF.md, STATUS.md "0.2.0 on the device"). Evidence labels as in [STATUS.md](STATUS.md). **Nothing in
 this plan ran on an NPU when it was written.** The machine it was built on
 then had no XDNA device node (`/sys/class/accel` was empty, there was no
 `/dev/accel`), and no step of that work opened an NPU or GPU. Everything
@@ -303,7 +303,7 @@ NPU are open until `docs/HARDWARE.md` item N4 runs.
 See [QUALITY.md](QUALITY.md) section 6 for the per-format results on the
 frozen evaluation and the choice of the default format.
 
-## 7. 0.2.0: packed experts and one instance (computed, cpu-tested; device: not run yet)
+## 7. 0.2.0: packed experts and one instance (computed, cpu-tested, then measured on the device)
 
 Why: a BfpGemm tile costs the same whether it holds 9 useful rows or 512,
 and the 0.1.0 layout padded K 640 to 1,024 and the outputs 640 / 1,280 to
@@ -351,9 +351,15 @@ Pinned memory with the default: the arena plus one instance's staging
 tokens fall from about 2,500 to 3,000 to about 700. A tile at kp 2,048 costs
 more than one at kp 1,024 (Gufo's notes: 43 us at K 512, 92 us at K 2,048;
 about 91 us at kp 1,024 measured on 0.1.0), so the expected gain at short
-windows is 2 to 3 times, **not run yet**. At 4,096 tokens the packed layout
-needs about as many tiles as 0.1.0 (348 against 410 per layer, each dearer):
-long windows gain from the host changes below, not from packing. Q8 formats
+windows is 2 to 3 times. Measured (PERF.md section 4.1, one interleaved job):
+1.72 times at 300 tokens, 1.52 at 512, none at 128 (every pack is active and
+each kp 2,048 tile is dearer). At 4,096 tokens the packed layout needs about
+as many tiles as 0.1.0 (348 against 410 per layer, each dearer): measured, the
+packed expert Gemms there cost 497 ms against 263 ms at 1x1x1 (sweep job,
+under CPU-lane load), and the window
+still gains 1.58 times from the host changes below, not from packing. On the
+device the packed product equals the unpacked one bit for bit (21 of 21 cases,
+layer 0 and logits). Q8 formats
 do not support packs (geometry must be 1x1x1; a clear error otherwise).
 
 **One instance** instead of two: no instance switch inside a window (the two

@@ -1,7 +1,7 @@
 # Running the device steps (recipes)
 
-Status: written. Nothing in this file has been run on the device; every device
-figure of 0.2.0 is "not run yet". Commands use placeholders: `$W` is the work
+Status: run on the device on 2026-12-13 (results: PERF.md, STATUS.md "0.2.0 on
+the device"; job output: `evidence/npu-perf/`). Commands use placeholders: `$W` is the work
 directory on the build host, `$K` the GPU kit directory (`$W/gpu-kit`), `$SRC`
 the staged source tree (`$W/pfperf`), `$BUILD` its build (`$SRC.build`),
 `$MODS` the installed module store (`$SRC.modules`, with `home/` and `store/`),
@@ -80,7 +80,7 @@ Requests served or decided through the module use the same `HOME`,
 
 ```sh
 cp tools/perf/payloads/pfperf-env.sh $K/
-cp tools/perf/payloads/pfperf-{profile-base,sweep,gate,serve,q8,two-npu,url-smoke}.sh $K/payloads/
+cp tools/perf/payloads/pfperf-{profile-base,sweep,ab,gate,serve,q8,two-npu,url-smoke}.sh $K/payloads/
 # pfperf-url-install.sh is an off-lane helper: run it under the build lock, not as a kit job
 ```
 
@@ -90,7 +90,19 @@ seconds per step), samples VmRSS/VmHWM/VmLck of served processes every 0.2 s
 and keeps the kernel's amdxdna/amdgpu lines of its own time span. The helpers
 (`load_client.py`, `pfperf_select.py`, `compare_runs.py`, `profile_report.py`)
 are called from `$SRC/tools/perf`. `pfperf-env.sh` names `$SRC`, `$BUILD`,
-`$MODS` and the baseline build.
+`$MODS` and the baseline build; set `PFPERF_WORK` (default `/work`) and
+`PFPERF_MODEL` (default `/models/openai-privacy-filter`) for the staged copy,
+or edit those two lines there. Every payload that loads a model first pins
+its weights in the page cache for the job (`pf_pin`: a helper maps the files
+read-only and calls `mlockall`; it dies with the job). Without it, the first
+run of `pfperf-profile-base` stalled on network page-ins past each probe's
+time limit while another job churned the page cache.
+
+`pfperf-ab` (added during the run) is the speed claim: the baseline build and
+the new build with the sweep's choice, alternating in one job, 3 rounds at
+300, 4,096, 128 and 512 tokens, with a `summary.txt` of medians and speedups.
+Speeds of two builds measured in different jobs mix code and host load; on a
+shared host only this job compares them.
 
 ## 6. Launching a device step
 

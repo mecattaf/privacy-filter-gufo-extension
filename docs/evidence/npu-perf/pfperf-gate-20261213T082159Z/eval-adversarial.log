@@ -1,0 +1,3 @@
+loaded npu/bfp16 in 2.01 s
+40 rows, 153626 tokens, 39.21 s in Predict (3918 tokens/s)
+{"kind": "extension", "backend": "npu", "number_format": "bfp16", "set": "adversarial", "threads": 8, "window": 4096, "seconds": 42.0, "argv": ["/work/gpu-kit/out/pfperf-gate-20261213T082159Z/eval-binary.sh", "--model", "/models/openai-privacy-filter", "--cases", "/work/data/privacy-filter/cases/adversarial.jsonl", "--out", "/work/data/privacy-filter/npu-perf/run-perf/adversarial.00000.jsonl", "--log-probs", "/work/data/privacy-filter/npu-perf/run-perf/adversarial.00000.f32", "--backend", "npu", "--number-format", "bfp16", "--threads", "8", "--window", "4096", "--router-stats", "/work/data/privacy-filter/npu-perf/run-perf/adversarial.00000.router.json"], "host": "build-host"}

@@ -1,0 +1,4 @@
+job pfperf-q8 start 2026-12-13T08:36:12Z lane=gpu payload=/work/gpu-kit/payloads/pfperf-q8.sh max=600 need=10GiB wait=3600s
+waiting: in line behind rr8b-url-smoke-q8 (08:36:12Z)
+waiting: in line behind q3vl-url-smoke-q8 (08:39:38Z)
+admitted: slot=gpu need=10GiB running cpu jobs=0GiB device share=0GiB at 08:40:00Z

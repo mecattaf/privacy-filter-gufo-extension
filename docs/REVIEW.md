@@ -1,10 +1,10 @@
 # Registry readiness: review checklist
 
-Updated 2026-12-11. A self-audit against the registry's
+Self-audit written 2026-12-11 and updated 2026-12-13 after the device runs. A self-audit against the registry's
 `.github/pull_request_template.md` and `REVIEW.md`
 (gufo-org/gufo-extension at `c9fd7c5`) and the review skill's specifics,
-done before any submission. **Nothing has been submitted**; the repository
-is private, which the registry cannot fetch. Evidence labels as in
+done before any submission. The tables below keep the state at the time they were
+written; the registry pull request carries the current state. Evidence labels as in
 [STATUS.md](STATUS.md).
 
 ## Author checklist (pull request template)
@@ -34,14 +34,20 @@ is private, which the registry cannot fetch. Evidence labels as in
 
 ## Disclosures the pull request should carry
 
-- The NPU backend is compiled and its number formats are evaluated in a CPU
-  emulation (`docs/QUALITY.md` section 6, labelled "emulated (format-level),
-  not device"); it has not run on an NPU. `docs/HARDWARE.md` lists the four
-  checks it needs. The default backend is the CPU.
-- The bfp16 expert weights need two BfpGemm program instances (the padded
-  layout exceeds one 2 GiB arena; `docs/NPU-PLAN.md` section 3), which is up
-  to four hardware contexts; whether the driver accepts them is checked in
-  `docs/HARDWARE.md` N1.
+- The NPU backend ran on a Strix Halo XDNA NPU on 2026-12-13 (Linux 7.4.0-rc6,
+  Gufo 0.41.0): bfp16 only; evidence in `docs/STATUS.md` ("NPU on the device"),
+  `docs/QUALITY.md` section 8 and `docs/HARDWARE.md`. The provider serves the
+  NPU only and refuses to start without a device; the CPU backend and the format
+  emulation are compiled into the module for tests and references and are never
+  selected. The q8x2 format is not served (Gufo's Q8Gemm instruction cache
+  exhausted NPU buffer space on the device).
+- 0.1.0: the bfp16 expert weights need two BfpGemm program instances (the
+  padded layout exceeds one 2 GiB arena; `docs/NPU-PLAN.md` section 3), which
+  is up to four hardware contexts; the driver accepted them (`docs/HARDWARE.md`
+  N1). 0.2.0 packs 12 or 24 experts per matrix (`docs/NPU-PLAN.md` section 7)
+  and needs one instance (arena 1,632,632,832 B, up to two contexts); measured
+  on the device on 2026-12-13 (`docs/PERF.md`, `docs/STATUS.md` "0.2.0 on the
+  device"), including a second NPU extension serving beside it.
 - Q8Gemm caches an instruction stream per distinct call list, unbounded for
   data-dependent expert calls (`docs/NPU-PLAN.md` section 5); the default
   format uses BfpGemm.

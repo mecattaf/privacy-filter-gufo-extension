@@ -1,0 +1,13 @@
+pin: mlockall rc=0 errno=0 bytes=2798989498 seconds=0.1  waited=1s
+head=perf f8b2938fd40fa5e9fdfbd3f80c9b2e0c4713837d
+source /work/pfperf (git archive of this head)
+build /work/pfperf.build, built at ca47ccb996e28121efd55f141ad26355fcb7b602 (code identical; only docs, evidence and registry README changed after it)
+modules /work/pfperf.modules/{home,store}
+011f66f payloads pin
+q8x2-300 rc=0 seconds=14
+q8x2-128 rc=0 seconds=13
+q8x2-512 rc=0 seconds=15
+q8-300 rc=0 seconds=8
+q8-128 rc=0 seconds=8
+q8-512 rc=0 seconds=8
+total seconds=67 kernel_lines=0

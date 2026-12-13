@@ -1,0 +1,3 @@
+job pfperf-two-npu start 2026-12-13T08:56:57Z lane=gpu payload=/work/gpu-kit/payloads/pfperf-two-npu.sh max=900 need=12GiB wait=3600s
+waiting: the lane is in use (08:57:17Z)
+admitted: slot=gpu need=12GiB running cpu jobs=0GiB device share=0GiB at 08:58:18Z
