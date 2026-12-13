@@ -52,7 +52,7 @@ public:
   // request (0: unbounded).
   Redactor(const LabelSpace& labels, const ViterbiBiases& biases,
            const Tokenizer& tokenizer, Backend& backend, std::size_t window,
-           std::size_t max_tokens);
+           std::size_t max_tokens, StageProfile* profile = nullptr);
 
   Prediction Predict(std::string_view text, const RedactOptions& options);
   // The opf schema_version 1 result (OUTPUT_SCHEMAS.md), plus byte offsets
