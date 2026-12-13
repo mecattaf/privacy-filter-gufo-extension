@@ -1,11 +1,11 @@
 # OpenAI Privacy Filter (openai/privacy-filter) as a Gufo decision provider.
-# One host library: the CPU backend needs no GPU, so the provider is available
-# in every build. The NPU backend (npu_backend.cpp) runs the same host path
-# with its matrix products on a Gemm: Gufo's NPU programs through
-# <gufo/ext/experimental/npu.hpp> (gemm_device.cpp; the device is opened only
-# with --npu on a machine whose kernel exposes an XDNA NPU) or a CPU emulation
-# of their number formats (gemm_emulated.cpp). Gufo's NPU host library is
-# part of every Linux gufo build (gufo_ext_core), so no build option guards it.
+# The shipped provider serves on the AMD XDNA NPU only (npu_backend.cpp, matrix
+# products on Gufo's BfpGemm program through <gufo/ext/experimental/npu.hpp>;
+# gemm_device.cpp) and refuses to start on a machine without an XDNA device.
+# The CPU backend (cpu_backend.cpp) and the CPU emulation of the NPU number
+# formats (gemm_emulated.cpp) are linked for the tests and tools to compare
+# against; the provider never selects them. Gufo's NPU host library is part of
+# every Linux gufo build (gufo_ext_core), so no build option guards it.
 
 set(_privacy_filter_sources
   src/privacy_filter/provider.cpp
