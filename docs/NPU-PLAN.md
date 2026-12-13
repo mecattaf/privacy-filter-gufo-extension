@@ -1,9 +1,11 @@
 # NPU backend: placement, plan arithmetic, emulation
 
-Updated 2026-12-11. Evidence labels as in [STATUS.md](STATUS.md). **Nothing
-here has run on an NPU.** The machine this was built on (build-host)
-has no XDNA device node (`/sys/class/accel` is empty, there is no
-`/dev/accel`), and no step of this work opened an NPU or GPU. Everything
+Updated 2026-12-11; device results of 2026-12-13 are in STATUS.md "NPU on
+the device" and QUALITY.md section 8, and only the note in section 5
+changed here. Evidence labels as in [STATUS.md](STATUS.md). **Nothing in
+this plan ran on an NPU when it was written.** The machine it was built on
+then had no XDNA device node (`/sys/class/accel` was empty, there was no
+`/dev/accel`), and no step of that work opened an NPU or GPU. Everything
 below is either read from Gufo's source, computed by the plan library
 (`src/privacy_filter/npu_plan.*`, checked by `privacy_filter.npu_unit`),
 or measured on the CPU with the NPU number formats emulated.
