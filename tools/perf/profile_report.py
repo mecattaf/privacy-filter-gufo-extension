@@ -3,7 +3,7 @@
 """Markdown tables from privacy_filter_probe --profile JSON files.
 
   python3 -I tools/perf/profile_report.py [--log STDERR.log] [--log-runs N]
-      [--title TEXT] PROFILE.json [PROFILE.json ...]
+      [--matrix] [--title TEXT] PROFILE.json [PROFILE.json ...]
 
 Per profile (one probe invocation: one backend, format and size):
   * a header line: tokens, windows, layers, threads, runs;
@@ -18,6 +18,8 @@ Per profile (one probe invocation: one backend, format and size):
 of the device dispatches: count, jobs, and pack / npu / unpack ms (total and
 per dispatch). Those lines carry no stage name; --log-runs N divides the totals
 by the number of forward runs that wrote the log (default: not divided).
+--matrix prints one table of the host (non-Gemm) stages with a column per
+profile and names the three largest host stages of each.
 Standard library only.
 """
 import argparse
@@ -69,7 +71,8 @@ def report_one(path, doc, out):
     total_ms = 0.0
     for name in stage_order(doc):
         ns = med([r["profile"]["stages"][name]["ns"] for r in steady])
-        per_layer = any(r["profile"]["stages"][name]["per_layer_ns"] for r in steady)
+        per_layer = any(any(r["profile"]["stages"][name]["per_layer_calls"])
+                        for r in steady)
         ms = ns / 1e6
         total_ms += ms
         layer_cell = f"{ms / windows / layers:.3f}" if per_layer else "-"
@@ -131,18 +134,57 @@ def report_log(path, runs_divisor, out):
     out.append("")
 
 
+def host_matrix(paths, out):
+    """One table: host stages (not the Gemm stages) in ms per run, a column per
+    profile, then the three largest host stages of each."""
+    docs = [(p, load(p)) for p in paths]
+    cols = []
+    for _, doc in docs:
+        runs = [r for r in doc["runs"] if not r["warmup"]] or doc["runs"]
+        cols.append((doc, runs))
+    names = [n for n in stage_order(docs[0][1]) if n not in GEMM_STAGES]
+    heads = [f"{d.get('format', '?')} {d['tokens']}" for d, _ in cols]
+    out.append("| host stage (ms per run) | " + " | ".join(heads) + " |")
+    out.append("|---|" + "---:|" * len(cols))
+    ms = {}
+    for n in names:
+        row = []
+        for i, (doc, runs) in enumerate(cols):
+            v = med([r["profile"]["stages"][n]["ns"] for r in runs]) / 1e6
+            ms[(i, n)] = v
+            row.append(f"{v:.2f}")
+        out.append(f"| {n} | " + " | ".join(row) + " |")
+    out.append("| host total | " + " | ".join(
+        f"{sum(ms[(i, n)] for n in names):.2f}" for i in range(len(cols))) + " |")
+    out.append("| Gemm stages (emulation time) | " + " | ".join(
+        f"{sum(med([r['profile']['stages'][g]['ns'] for r in runs]) for g in GEMM_STAGES) / 1e6:.0f}"
+        for _, runs in cols) + " |")
+    out.append("| wall | " + " | ".join(
+        f"{med([r['wall_seconds'] for r in runs]) * 1000:.0f}" for _, runs in cols) + " |")
+    out.append("")
+    for i, h in enumerate(heads):
+        top = sorted(names, key=lambda n: -ms[(i, n)])[:3]
+        out.append(f"- {h}: " + ", ".join(f"{n} {ms[(i, n)]:.2f} ms" for n in top))
+    out.append("")
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("profiles", nargs="*")
     ap.add_argument("--log", action="append", default=[])
     ap.add_argument("--log-runs", type=int, default=1)
+    ap.add_argument("--matrix", action="store_true",
+                    help="one host-stage table over all profiles (columns), not one table each")
     ap.add_argument("--title", default="privacy_filter stage profile")
     args = ap.parse_args(argv)
     if not args.profiles and not args.log:
         ap.error("give at least one profile JSON or --log")
     out = [f"## {args.title}\n"]
-    for path in args.profiles:
-        report_one(path, load(path), out)
+    if args.matrix and args.profiles:
+        host_matrix(args.profiles, out)
+    else:
+        for path in args.profiles:
+            report_one(path, load(path), out)
     for path in args.log:
         report_log(path, args.log_runs, out)
     print("\n".join(out))

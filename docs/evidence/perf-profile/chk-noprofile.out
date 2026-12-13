@@ -1,0 +1,1 @@
+{"tokens":300,"backend":"npu-emulated-bfp16","window":4096,"threads":8,"load_seconds":25.206530663,"seconds":[0.332355578,0.284696116],"checksum":"45c8eff4f67cdf76"}
