@@ -1,0 +1,33 @@
+{
+ "kind": "extension",
+ "backend": "cpu",
+ "number_format": "fp32",
+ "set": "fixtures",
+ "threads": 16,
+ "window": 4096,
+ "seconds": 0.9,
+ "argv": [
+  "/work/data/privacy-filter/build/extensions/build/privacy_filter/build/privacy_filter_eval",
+  "--model",
+  "/models/openai-privacy-filter",
+  "--cases",
+  "/work/data/privacy-filter/cases/fixtures.jsonl",
+  "--out",
+  "/work/data/privacy-filter/npu-eval/plan-natural/fixtures.00000.jsonl",
+  "--log-probs",
+  "/work/data/privacy-filter/npu-eval/plan-natural/fixtures.00000.f32",
+  "--backend",
+  "cpu",
+  "--number-format",
+  "fp32",
+  "--threads",
+  "16",
+  "--window",
+  "4096",
+  "--router-stats",
+  "/work/data/privacy-filter/npu-eval/plan-natural/fixtures.00000.router.json",
+  "--plan-stats",
+  "/work/data/privacy-filter/npu-eval/plan-natural/fixtures.00000.plan.json"
+ ],
+ "host": "build-host"
+}

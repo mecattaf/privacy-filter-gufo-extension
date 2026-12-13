@@ -1,0 +1,40 @@
+== q8x2 2026-12-13T01:35:49+01:00
+loaded in 13.20 s
+q8gemm: 4 jobs, npu 2926.5 us
+q8gemm: 4 jobs, npu 433.8 us
+q8gemm: 49 jobs, npu 3494.1 us
+q8gemm: 49 jobs, npu 2763.5 us
+q8gemm: 4 jobs, npu 408.3 us
+q8gemm: 4 jobs, npu 393.3 us
+q8gemm: 53 jobs, npu 3750.3 us
+q8gemm: 53 jobs, npu 2957.9 us
+q8gemm: 4 jobs, npu 394.5 us
+q8gemm: 4 jobs, npu 371.0 us
+q8gemm: 37 jobs, npu 2647.3 us
+q8gemm: 37 jobs, npu 2116.5 us
+q8gemm: 4 jobs, npu 377.4 us
+q8gemm: 4 jobs, npu 363.2 us
+q8gemm: 49 jobs, npu 3438.7 us
+q8gemm: 49 jobs, npu 2729.9 us
+q8gemm: 4 jobs, npu 418.4 us
+q8gemm: 4 jobs, npu 355.9 us
+q8gemm: 48 jobs, npu 3399.3 us
+q8gemm: 48 jobs, npu 2725.6 us
+q8gemm: 4 jobs, npu 405.6 us
+q8gemm: 4 jobs, npu 351.7 us
+q8gemm: 46 jobs, npu 3248.0 us
+q8gemm: 46 jobs, npu 2591.0 us
+q8gemm: 4 jobs, npu 419.6 us
+q8gemm: 4 jobs, npu 375.8 us
+q8gemm: 44 jobs, npu 3149.4 us
+q8gemm: 44 jobs, npu 2475.0 us
+q8gemm: 4 jobs, npu 402.7 us
+q8gemm: 4 jobs, npu 352.6 us
+q8gemm: 51 jobs, npu 3587.1 us
+q8gemm: 51 jobs, npu 2844.0 us
+{"schema_version":1,"summary":{"output_mode":"typed","span_count":3,"by_label":{"private_email":1,"private_person":1,"private_phone":1},"decoded_mismatch":false},"text":"Hi, I am Maria Garcia. Call me at +1 415 555 0134 or write to maria.garcia@example.org.","detected_spans":[{"label":"private_person","start":9,"end":21,"text":"Maria Garcia","placeholder":"<PRIVATE_PERSON>","byte_start":9,"byte_end":21},{"label":"private_phone","start":34,"end":49,"text":"+1 415 555 0134","placeholder":"<PRIVATE_PHONE>","byte_start":34,"byte_end":49},{"label":"private_email","start":62,"end":86,"text":"maria.garcia@example.org","placeholder":"<PRIVATE_EMAIL>","byte_start":62,"byte_end":86}],"redacted_text":"Hi, I am <PRIVATE_PERSON>. Call me at <PRIVATE_PHONE> or write to <PRIVATE_EMAIL>."}
+
+real	0m13.924s
+user	0m11.062s
+sys	0m0.891s
+rc=0

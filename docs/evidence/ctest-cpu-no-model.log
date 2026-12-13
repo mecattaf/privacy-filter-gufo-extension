@@ -1,0 +1,24 @@
+Test project /work/privacy-filter-gufo-extension.build
+    Start 216: privacy_filter.unit
+1/3 Test #216: privacy_filter.unit ..............   Passed    0.22 sec
+    Start 217: privacy_filter.tokenizer
+2/3 Test #217: privacy_filter.tokenizer .........***Skipped   0.09 sec
+    Start 218: privacy_filter.forward
+3/3 Test #218: privacy_filter.forward ...........***Skipped   0.09 sec
+
+100% tests passed out of 3
+
+Label Time Summary:
+cpu               =   0.41 sec*proc (3 tests)
+external-model    =   0.18 sec*proc (2 tests)
+forward           =   0.09 sec*proc (1 test)
+privacy_filter    =   0.41 sec*proc (3 tests)
+slow              =   0.09 sec*proc (1 test)
+tokenizer         =   0.09 sec*proc (1 test)
+unit              =   0.22 sec*proc (1 test)
+
+Total Test time (real) =   0.42 sec
+
+The following tests did not run:
+	217 - privacy_filter.tokenizer (Skipped)
+	218 - privacy_filter.forward (Skipped)

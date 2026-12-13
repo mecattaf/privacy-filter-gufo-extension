@@ -1,0 +1,7 @@
+intree.sh: building gufo_privacy_filter privacy_filter_unit_test privacy_filter_tokenizer_test privacy_filter_forward_test privacy_filter_probe with -j16
+intree.sh: build status=0 in 8 s
+  Hits:            345 / 597 (57.79%)
+  Misses:          252 / 597 (42.21%)
+  Hits:            345 / 597 (57.79%)
+  Misses:          252 / 597 (42.21%)
+intree.sh: cgroup /user.slice/user-1000.slice/user@1000.service/app.slice/run-p1751386-i22699099.scope memory.peak=2920734720 bytes

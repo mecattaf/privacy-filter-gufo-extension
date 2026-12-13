@@ -1,0 +1,31 @@
+{
+ "kind": "extension",
+ "backend": "npu-emulated",
+ "number_format": "bfp16",
+ "set": "fixtures",
+ "threads": 16,
+ "window": 4096,
+ "seconds": 1.4,
+ "argv": [
+  "/work/data/privacy-filter/build/extensions/build/privacy_filter/build/privacy_filter_eval",
+  "--model",
+  "/models/openai-privacy-filter",
+  "--cases",
+  "/work/data/privacy-filter/cases/fixtures.jsonl",
+  "--out",
+  "/work/data/privacy-filter/npu-eval/emu-bfp16/fixtures.00000.jsonl",
+  "--log-probs",
+  "/work/data/privacy-filter/npu-eval/emu-bfp16/fixtures.00000.f32",
+  "--backend",
+  "npu-emulated",
+  "--number-format",
+  "bfp16",
+  "--threads",
+  "16",
+  "--window",
+  "4096",
+  "--router-stats",
+  "/work/data/privacy-filter/npu-eval/emu-bfp16/fixtures.00000.router.json"
+ ],
+ "host": "build-host"
+}

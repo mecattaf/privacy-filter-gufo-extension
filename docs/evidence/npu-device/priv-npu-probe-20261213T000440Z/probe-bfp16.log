@@ -1,0 +1,12 @@
+== bfp16 2026-12-13T01:26:16+01:00
+loaded in 572.27 s
+bfpgemm: 1 jobs, pack 1864.9 npu 112236.9 unpack 52.0 us
+bfpgemm: 1 jobs, pack 62.4 npu 255.4 unpack 19.6 us
+bfpgemm: 32 jobs, pack 786.6 npu 3854.4 unpack 1036.7 us
+bfpgemm: 14 jobs, pack 277.3 npu 1730.6 unpack 578.1 us
+error: BfpGemm: instruction generation failed for 1 3 16 3 6 16 1474560 0 27648 0 36864 0 24576 3 3 1
+
+real	9m33.210s
+user	0m6.244s
+sys	0m21.213s
+rc=1

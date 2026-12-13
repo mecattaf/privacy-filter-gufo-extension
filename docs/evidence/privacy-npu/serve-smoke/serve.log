@@ -1,0 +1,17 @@
+2026-12-10 23:30:37 [INFO] [gpu] event=queue_budget kind=decision observed=0 budget=8 expected_max=5 cap=runtime
+2026-12-10 23:30:37 [INFO] [loader] event=load_started kind=decision artifact=/models/openai-privacy-filter rss_mib=139 host_available_mib=122101
+2026-12-10 23:30:37 [INFO] [loader] event=load_completed kind=decision elapsed_ms=575 monotonic_us=1304017148980 model=privacy-filter context_tokens=8192 rss_mib=3019 host_available_mib=122055
+2026-12-10 23:30:37 [INFO] [server] event=listening monotonic_us=1304017151543 address=http://127.0.0.1:18957 max_connections=16 max_body_bytes=8388608
+2026-12-10 23:30:37 [INFO] [http] request=r1 event=received method=POST path=/v1/systemone body_bytes=131
+2026-12-10 23:30:38 [INFO] [http] request=r1 event=completed method=POST path=/v1/systemone status=200 duration_ms=43.4 outcome=completed rss_mib=3024 host_available_mib=122062
+2026-12-10 23:30:38 [INFO] [http] request=r2 event=received method=POST path=/v1/systemone body_bytes=72
+2026-12-10 23:30:38 [INFO] [http] request=r2 event=completed method=POST path=/v1/systemone status=200 duration_ms=16.7 outcome=completed rss_mib=3024 host_available_mib=122061
+2026-12-10 23:30:38 [INFO] [http] request=r3 event=received method=POST path=/v1/systemone body_bytes=12
+2026-12-10 23:30:38 [INFO] [http] request=r3 event=completed method=POST path=/v1/systemone status=200 duration_ms=0.1 outcome=completed rss_mib=3024 host_available_mib=122061
+2026-12-10 23:30:38 [INFO] [http] request=r4 event=received method=POST path=/v1/systemone body_bytes=31
+2026-12-10 23:30:38 [WARN] [http] request=r4 event=completed method=POST path=/v1/systemone status=400 duration_ms=2.0 outcome=completed  error_code=invalid_request rss_mib=3025 host_available_mib=122061
+2026-12-10 23:30:38 [INFO] [http] request=r5 event=received method=POST path=/v1/systemone body_bytes=38
+2026-12-10 23:30:38 [WARN] [http] request=r5 event=completed method=POST path=/v1/systemone status=400 duration_ms=0.1 outcome=completed  error_code=invalid_request rss_mib=3025 host_available_mib=122060
+2026-12-10 23:30:38 [INFO] [http] request=r6 event=received method=POST path=/v1/systemone body_bytes=24
+2026-12-10 23:30:38 [WARN] [http] request=r6 event=completed method=POST path=/v1/systemone status=400 duration_ms=0.0 outcome=completed  error_code=invalid_request rss_mib=3025 host_available_mib=122059
+2026-12-10 23:30:38 [INFO] [server] event=shutdown_requested signal=15

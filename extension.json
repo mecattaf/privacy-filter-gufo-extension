@@ -1,0 +1,195 @@
+{
+  "schema": 1,
+  "name": "privacy_filter",
+  "version": "0.1.0",
+  "api_version": ">= 0.3.76",
+  "entry": "privacy_filter_register",
+  "registration_target": "gufo_privacy_filter",
+  "depends": [],
+  "platforms": [
+    "linux"
+  ],
+  "providers": [
+    {
+      "id": "privacy-filter",
+      "capability": "decision",
+      "keys": [
+        "safetensors:openai_privacy_filter",
+        "safetensors:OpenAIPrivacyFilterForTokenClassification"
+      ],
+      "model_ids": [
+        "privacy-filter"
+      ],
+      "target": "gufo_privacy_filter",
+      "entry": "privacy_filter_provider_register"
+    }
+  ],
+  "options": [
+    {
+      "name": "--npu",
+      "type": "boolean",
+      "commands": [
+        "decide",
+        "serve decision"
+      ],
+      "providers": [
+        "privacy-filter"
+      ],
+      "help": "Serve on the AMD XDNA NPU (the only served backend, so this is the default; fails when the machine has none; see docs/HARDWARE.md)"
+    },
+    {
+      "name": "--privacy-filter-threads",
+      "type": "integer",
+      "commands": [
+        "decide",
+        "serve decision"
+      ],
+      "providers": [
+        "privacy-filter"
+      ],
+      "help": "host worker threads for the parts that stay off the NPU (default: the smaller of 8 and the hardware threads)"
+    },
+    {
+      "name": "--privacy-filter-window",
+      "type": "integer",
+      "commands": [
+        "decide",
+        "serve decision"
+      ],
+      "providers": [
+        "privacy-filter"
+      ],
+      "help": "tokens per forward window (default 4096, the reference runtime's CPU window)"
+    }
+  ],
+  "models": [
+    {
+      "id": "privacy-filter",
+      "provider": "privacy-filter",
+      "license": "apache-2.0",
+      "description": "OpenAI Privacy Filter, original BF16 bidirectional token classifier (8 layers, 128-expert top-4 MoE) for PII span detection and redaction",
+      "components": [
+        {
+          "role": "weights",
+          "option": "--model",
+          "install": "required",
+          "entry": ".",
+          "source": {
+            "hf": "openai/privacy-filter",
+            "revision": "7ffa9a043d54d1be65afb281eddf0ffbe629385b"
+          },
+          "include": [
+            "README.md",
+            "config.json",
+            "model.safetensors",
+            "tokenizer.json",
+            "tokenizer_config.json",
+            "viterbi_calibration.json"
+          ]
+        }
+      ]
+    }
+  ],
+  "targets": {
+    "gufo_privacy_filter": {
+      "requires": []
+    },
+    "privacy_filter_unit_test": {
+      "requires": [
+        "linux",
+        "testing"
+      ],
+      "role": "test"
+    },
+    "privacy_filter_tokenizer_test": {
+      "requires": [
+        "linux",
+        "testing"
+      ],
+      "role": "test"
+    },
+    "privacy_filter_forward_test": {
+      "requires": [
+        "linux",
+        "testing"
+      ],
+      "role": "test"
+    },
+    "privacy_filter_npu_unit_test": {
+      "requires": [
+        "linux",
+        "testing"
+      ],
+      "role": "test"
+    },
+    "privacy_filter_npu_forward_test": {
+      "requires": [
+        "linux",
+        "testing"
+      ],
+      "role": "test"
+    },
+    "privacy_filter_probe": {
+      "requires": [
+        "linux",
+        "testing"
+      ],
+      "role": "test"
+    },
+    "privacy_filter_eval": {
+      "requires": [
+        "linux",
+        "testing"
+      ],
+      "role": "test"
+    }
+  },
+  "tests": [
+    {
+      "target": "privacy_filter_unit_test",
+      "ctest": "privacy_filter\\.unit"
+    },
+    {
+      "target": "privacy_filter_tokenizer_test",
+      "ctest": "privacy_filter\\.tokenizer"
+    },
+    {
+      "target": "privacy_filter_forward_test",
+      "ctest": "privacy_filter\\.forward"
+    },
+    {
+      "target": "privacy_filter_npu_unit_test",
+      "ctest": "privacy_filter\\.npu_unit"
+    },
+    {
+      "target": "privacy_filter_npu_forward_test",
+      "ctest": "privacy_filter\\.npu_forward"
+    }
+  ],
+  "test_labels": [
+    "privacy_filter"
+  ],
+  "licenses": [
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
+    "third_party/RUST-LICENSES.txt"
+  ],
+  "production_paths": {
+    "include": [
+      "src/",
+      "extension.*",
+      "models.lock.json"
+    ],
+    "exclude": [
+      "tests/",
+      "tools/",
+      "docs/"
+    ]
+  },
+  "docs": {
+    "title": "OpenAI Privacy Filter",
+    "inputs": "Original BF16 safetensors (Hugging Face layout); UTF-8 text in, PII spans and redacted text out",
+    "guide": "docs/MODEL-CONTRACT.md"
+  }
+}

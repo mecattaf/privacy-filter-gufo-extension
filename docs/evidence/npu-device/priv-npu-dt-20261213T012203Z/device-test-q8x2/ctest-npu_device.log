@@ -1,0 +1,34 @@
+UpdateCTestConfiguration  from :/work/privacy-filter-gufo-extension.build/DartConfiguration.tcl
+Parse Config file:/work/privacy-filter-gufo-extension.build/DartConfiguration.tcl
+Test project /work/privacy-filter-gufo-extension.build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 221
+    Start 221: privacy_filter.npu_device
+
+221: Test command: /work/privacy-filter-gufo-extension.build/extensions/build/privacy_filter/build/privacy_filter_npu_forward_test "/work/privacy-filter-gufo-extension/tests/fixtures/reference" "--device"
+221: Working Directory: /work/privacy-filter-gufo-extension.build/extensions/build/privacy_filter/build
+221: Test timeout computed to be: 3600
+221: unexpected exception: NPU buffer allocation: DRM_IOCTL_AMDXDNA_CREATE_BO IOCTL failed (err=-28): No space left on device
+1/1 Test #221: privacy_filter.npu_device ........***Failed   25.05 sec
+
+0% tests passed, 1 tests failed out of 1
+
+Label Time Summary:
+external-model    =  25.05 sec*proc (1 test)
+hardware          =  25.05 sec*proc (1 test)
+npu               =  25.05 sec*proc (1 test)
+privacy_filter    =  25.05 sec*proc (1 test)
+slow              =  25.05 sec*proc (1 test)
+
+Total Test time (real) =  25.05 sec
+
+The following tests FAILED:
+	221 - privacy_filter.npu_device (Failed)                external-model hardware npu privacy_filter slow
+Errors while running CTest
+Output from these tests are in: /work/privacy-filter-gufo-extension.build/Testing/Temporary/LastTest.log
+Use "--rerun-failed --output-on-failure" to re-run the failed cases verbosely.

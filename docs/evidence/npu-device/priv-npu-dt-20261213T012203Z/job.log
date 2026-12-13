@@ -1,0 +1,2 @@
+job priv-npu-dt start 2026-12-13T01:22:03Z lane=gpu payload=/work/gpu-kit/payloads/priv-npu-dt.sh max=1500 need=16GiB wait=3600s
+admitted: slot=gpu need=16GiB other running needs=86GiB at 01:54:50Z

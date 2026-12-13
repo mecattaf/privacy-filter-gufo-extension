@@ -1,0 +1,1 @@
+Error: privacy-filter: --npu: no AMD XDNA NPU on this machine (no amdxdna node under /sys/class/accel); run without --npu to use the CPU backend

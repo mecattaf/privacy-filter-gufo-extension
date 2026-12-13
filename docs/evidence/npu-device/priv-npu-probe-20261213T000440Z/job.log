@@ -1,0 +1,1 @@
+job priv-npu-probe start 2026-12-13T00:04:40Z payload=/work/gpu-kit/payloads/priv-npu-probe.sh max=900 need=16GiB wait=3600s

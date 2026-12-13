@@ -1,0 +1,2 @@
+memlock=unlimited
+crw-rw-rw- 1 nobody nogroup 261, 0 Dec 13 00:34 /dev/accel/accel0

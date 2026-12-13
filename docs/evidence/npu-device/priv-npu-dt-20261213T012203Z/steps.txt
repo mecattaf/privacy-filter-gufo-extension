@@ -1,0 +1,7 @@
+pin mlockall rc 0 errno 0 seconds 38.4 bytes 2798989498 after 40s
+device-test-bfp16 rc=0 seconds=15
+device-test-q8x2 rc=8 seconds=25
+serve-default rc=0 seconds=8
+service-check rc=0 seconds=24
+ctest-cpu rc=0 seconds=29
+total seconds=140

@@ -1,0 +1,18 @@
+[package]
+name = "privacy-filter-tokenizer"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+# Same pinned tokenizers build as hy-memory-gufo-extension 0.1.2 (registry
+# reviewed): no default features, Oniguruma regex backend.
+tokenizers = { version = "=0.23.1", default-features = false, features = ["onig"] }
+
+[profile.release]
+panic = "unwind"

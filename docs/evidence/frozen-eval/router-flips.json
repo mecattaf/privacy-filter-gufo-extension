@@ -1,0 +1,1264 @@
+{
+ "rows": [
+  {
+   "id": "pii300k-en-val-947",
+   "tokens": 128,
+   "flips": [
+    {
+     "layer": 7,
+     "token": 106,
+     "opf_margin": 1.4901161193847656e-08,
+     "opf": [
+      39,
+      71,
+      86,
+      115
+     ],
+     "backend": [
+      39,
+      61,
+      71,
+      86
+     ],
+     "layer_median_margin": 0.008358046412467957
+    }
+   ],
+   "differing_tokens_per_layer": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "first_flip": {
+    "layer": 7,
+    "token": 106,
+    "opf_margin": 1.4901161193847656e-08,
+    "opf": [
+     39,
+     71,
+     86,
+     115
+    ],
+    "backend": [
+     39,
+     61,
+     71,
+     86
+    ],
+    "layer_median_margin": 0.008358046412467957
+   }
+  },
+  {
+   "id": "pii300k-en-val-5791",
+   "tokens": 101,
+   "flips": [
+    {
+     "layer": 1,
+     "token": 74,
+     "opf_margin": 5.960464477539062e-07,
+     "opf": [
+      3,
+      7,
+      90,
+      116
+     ],
+     "backend": [
+      3,
+      7,
+      60,
+      90
+     ],
+     "layer_median_margin": 0.06396842002868652
+    },
+    {
+     "layer": 4,
+     "token": 16,
+     "opf_margin": 4.0665268898010254e-05,
+     "opf": [
+      30,
+      84,
+      98,
+      102
+     ],
+     "backend": [
+      84,
+      89,
+      98,
+      102
+     ],
+     "layer_median_margin": 0.012758404016494751
+    },
+    {
+     "layer": 4,
+     "token": 73,
+     "opf_margin": 0.0008932501077651978,
+     "opf": [
+      6,
+      14,
+      15,
+      79
+     ],
+     "backend": [
+      6,
+      15,
+      79,
+      103
+     ],
+     "layer_median_margin": 0.012758404016494751
+    },
+    {
+     "layer": 6,
+     "token": 73,
+     "opf_margin": 0.00036800652742385864,
+     "opf": [
+      15,
+      70,
+      80,
+      104
+     ],
+     "backend": [
+      15,
+      33,
+      37,
+      104
+     ],
+     "layer_median_margin": 0.005356341600418091
+    },
+    {
+     "layer": 7,
+     "token": 87,
+     "opf_margin": 9.246915578842163e-05,
+     "opf": [
+      14,
+      46,
+      68,
+      114
+     ],
+     "backend": [
+      14,
+      64,
+      68,
+      114
+     ],
+     "layer_median_margin": 0.00628545880317688
+    }
+   ],
+   "differing_tokens_per_layer": [
+    0,
+    1,
+    0,
+    0,
+    2,
+    0,
+    1,
+    1
+   ],
+   "first_flip": {
+    "layer": 1,
+    "token": 74,
+    "opf_margin": 5.960464477539062e-07,
+    "opf": [
+     3,
+     7,
+     90,
+     116
+    ],
+    "backend": [
+     3,
+     7,
+     60,
+     90
+    ],
+    "layer_median_margin": 0.06396842002868652
+   }
+  },
+  {
+   "id": "pii300k-en-val-7380",
+   "tokens": 150,
+   "flips": [
+    {
+     "layer": 3,
+     "token": 33,
+     "opf_margin": 4.172325134277344e-07,
+     "opf": [
+      26,
+      50,
+      73,
+      123
+     ],
+     "backend": [
+      22,
+      26,
+      50,
+      73
+     ],
+     "layer_median_margin": 0.04618734121322632
+    },
+    {
+     "layer": 4,
+     "token": 33,
+     "opf_margin": 0.0035570859909057617,
+     "opf": [
+      6,
+      15,
+      79,
+      93
+     ],
+     "backend": [
+      6,
+      62,
+      79,
+      93
+     ],
+     "layer_median_margin": 0.03038981556892395
+    },
+    {
+     "layer": 5,
+     "token": 27,
+     "opf_margin": 0.0018918216228485107,
+     "opf": [
+      3,
+      21,
+      34,
+      113
+     ],
+     "backend": [
+      3,
+      21,
+      70,
+      113
+     ],
+     "layer_median_margin": 0.015951097011566162
+    },
+    {
+     "layer": 5,
+     "token": 32,
+     "opf_margin": 0.0004044175148010254,
+     "opf": [
+      29,
+      82,
+      90,
+      118
+     ],
+     "backend": [
+      29,
+      60,
+      82,
+      118
+     ],
+     "layer_median_margin": 0.015951097011566162
+    },
+    {
+     "layer": 5,
+     "token": 33,
+     "opf_margin": 0.001537621021270752,
+     "opf": [
+      22,
+      60,
+      90,
+      110
+     ],
+     "backend": [
+      14,
+      60,
+      90,
+      110
+     ],
+     "layer_median_margin": 0.015951097011566162
+    },
+    {
+     "layer": 6,
+     "token": 29,
+     "opf_margin": 0.0009560957551002502,
+     "opf": [
+      0,
+      8,
+      80,
+      116
+     ],
+     "backend": [
+      0,
+      1,
+      8,
+      80
+     ],
+     "layer_median_margin": 0.010507524013519287
+    },
+    {
+     "layer": 6,
+     "token": 30,
+     "opf_margin": 3.4086406230926514e-05,
+     "opf": [
+      30,
+      59,
+      92,
+      115
+     ],
+     "backend": [
+      17,
+      30,
+      92,
+      115
+     ],
+     "layer_median_margin": 0.010507524013519287
+    },
+    {
+     "layer": 6,
+     "token": 32,
+     "opf_margin": 0.008310079574584961,
+     "opf": [
+      31,
+      56,
+      88,
+      92
+     ],
+     "backend": [
+      29,
+      56,
+      88,
+      92
+     ],
+     "layer_median_margin": 0.010507524013519287
+    }
+   ],
+   "differing_tokens_per_layer": [
+    0,
+    0,
+    0,
+    1,
+    1,
+    3,
+    6,
+    7
+   ],
+   "first_flip": {
+    "layer": 3,
+    "token": 33,
+    "opf_margin": 4.172325134277344e-07,
+    "opf": [
+     26,
+     50,
+     73,
+     123
+    ],
+    "backend": [
+     22,
+     26,
+     50,
+     73
+    ],
+    "layer_median_margin": 0.04618734121322632
+   }
+  },
+  {
+   "id": "spy-legal-868",
+   "tokens": 806,
+   "flips": [
+    {
+     "layer": 4,
+     "token": 142,
+     "opf_margin": 0.0,
+     "opf": [
+      36,
+      41,
+      45,
+      101
+     ],
+     "backend": [
+      36,
+      41,
+      101,
+      126
+     ],
+     "layer_median_margin": 0.010008156299591064
+    },
+    {
+     "layer": 5,
+     "token": 140,
+     "opf_margin": 0.0002697855234146118,
+     "opf": [
+      65,
+      94,
+      97,
+      116
+     ],
+     "backend": [
+      20,
+      65,
+      97,
+      116
+     ],
+     "layer_median_margin": 0.005350768566131592
+    },
+    {
+     "layer": 5,
+     "token": 142,
+     "opf_margin": 0.005383096635341644,
+     "opf": [
+      49,
+      51,
+      57,
+      111
+     ],
+     "backend": [
+      51,
+      56,
+      57,
+      80
+     ],
+     "layer_median_margin": 0.005350768566131592
+    },
+    {
+     "layer": 6,
+     "token": 41,
+     "opf_margin": 2.123415470123291e-06,
+     "opf": [
+      2,
+      9,
+      33,
+      37
+     ],
+     "backend": [
+      2,
+      9,
+      37,
+      73
+     ],
+     "layer_median_margin": 0.004860252141952515
+    },
+    {
+     "layer": 6,
+     "token": 106,
+     "opf_margin": 2.1301209926605225e-05,
+     "opf": [
+      1,
+      20,
+      57,
+      90
+     ],
+     "backend": [
+      1,
+      20,
+      57,
+      106
+     ],
+     "layer_median_margin": 0.004860252141952515
+    },
+    {
+     "layer": 6,
+     "token": 142,
+     "opf_margin": 0.0016091316938400269,
+     "opf": [
+      24,
+      69,
+      80,
+      105
+     ],
+     "backend": [
+      12,
+      69,
+      80,
+      81
+     ],
+     "layer_median_margin": 0.004860252141952515
+    },
+    {
+     "layer": 6,
+     "token": 180,
+     "opf_margin": 0.0001412034034729004,
+     "opf": [
+      20,
+      50,
+      70,
+      75
+     ],
+     "backend": [
+      20,
+      42,
+      50,
+      70
+     ],
+     "layer_median_margin": 0.004860252141952515
+    },
+    {
+     "layer": 7,
+     "token": 110,
+     "opf_margin": 2.7731060981750488e-05,
+     "opf": [
+      5,
+      31,
+      47,
+      87
+     ],
+     "backend": [
+      5,
+      31,
+      87,
+      107
+     ],
+     "layer_median_margin": 0.005126848816871643
+    }
+   ],
+   "differing_tokens_per_layer": [
+    0,
+    0,
+    0,
+    0,
+    1,
+    2,
+    4,
+    8
+   ],
+   "first_flip": {
+    "layer": 4,
+    "token": 142,
+    "opf_margin": 0.0,
+    "opf": [
+     36,
+     41,
+     45,
+     101
+    ],
+    "backend": [
+     36,
+     41,
+     101,
+     126
+    ],
+    "layer_median_margin": 0.010008156299591064
+   }
+  },
+  {
+   "id": "spy-legal-1461",
+   "tokens": 537,
+   "flips": [
+    {
+     "layer": 5,
+     "token": 273,
+     "opf_margin": 2.9802322387695312e-08,
+     "opf": [
+      9,
+      68,
+      98,
+      112
+     ],
+     "backend": [
+      9,
+      68,
+      73,
+      112
+     ],
+     "layer_median_margin": 0.005153462290763855
+    },
+    {
+     "layer": 6,
+     "token": 273,
+     "opf_margin": 0.00673067569732666,
+     "opf": [
+      0,
+      78,
+      97,
+      106
+     ],
+     "backend": [
+      0,
+      6,
+      78,
+      97
+     ],
+     "layer_median_margin": 0.004399977624416351
+    },
+    {
+     "layer": 7,
+     "token": 273,
+     "opf_margin": 0.0008072406053543091,
+     "opf": [
+      17,
+      19,
+      47,
+      108
+     ],
+     "backend": [
+      9,
+      19,
+      30,
+      47
+     ],
+     "layer_median_margin": 0.004835754632949829
+    }
+   ],
+   "differing_tokens_per_layer": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1
+   ],
+   "first_flip": {
+    "layer": 5,
+    "token": 273,
+    "opf_margin": 2.9802322387695312e-08,
+    "opf": [
+     9,
+     68,
+     98,
+     112
+    ],
+    "backend": [
+     9,
+     68,
+     73,
+     112
+    ],
+    "layer_median_margin": 0.005153462290763855
+   }
+  },
+  {
+   "id": "spy-legal-1467",
+   "tokens": 605,
+   "flips": [
+    {
+     "layer": 7,
+     "token": 421,
+     "opf_margin": 1.1175870895385742e-07,
+     "opf": [
+      63,
+      89,
+      90,
+      121
+     ],
+     "backend": [
+      29,
+      89,
+      90,
+      121
+     ],
+     "layer_median_margin": 0.0050371140241622925
+    }
+   ],
+   "differing_tokens_per_layer": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "first_flip": {
+    "layer": 7,
+    "token": 421,
+    "opf_margin": 1.1175870895385742e-07,
+    "opf": [
+     63,
+     89,
+     90,
+     121
+    ],
+    "backend": [
+     29,
+     89,
+     90,
+     121
+    ],
+    "layer_median_margin": 0.0050371140241622925
+   }
+  },
+  {
+   "id": "spy-legal-1470",
+   "tokens": 661,
+   "flips": [
+    {
+     "layer": 6,
+     "token": 579,
+     "opf_margin": 3.427267074584961e-07,
+     "opf": [
+      3,
+      38,
+      51,
+      84
+     ],
+     "backend": [
+      38,
+      51,
+      84,
+      104
+     ],
+     "layer_median_margin": 0.004299446940422058
+    },
+    {
+     "layer": 7,
+     "token": 579,
+     "opf_margin": 0.002448931336402893,
+     "opf": [
+      63,
+      90,
+      107,
+      112
+     ],
+     "backend": [
+      10,
+      63,
+      107,
+      112
+     ],
+     "layer_median_margin": 0.004453040659427643
+    }
+   ],
+   "differing_tokens_per_layer": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1
+   ],
+   "first_flip": {
+    "layer": 6,
+    "token": 579,
+    "opf_margin": 3.427267074584961e-07,
+    "opf": [
+     3,
+     38,
+     51,
+     84
+    ],
+    "backend": [
+     38,
+     51,
+     84,
+     104
+    ],
+    "layer_median_margin": 0.004299446940422058
+   }
+  },
+  {
+   "id": "spy-legal-1858",
+   "tokens": 673,
+   "flips": [
+    {
+     "layer": 3,
+     "token": 572,
+     "opf_margin": 2.086162567138672e-07,
+     "opf": [
+      14,
+      55,
+      74,
+      104
+     ],
+     "backend": [
+      14,
+      55,
+      74,
+      103
+     ],
+     "layer_median_margin": 0.024892657995224
+    },
+    {
+     "layer": 4,
+     "token": 572,
+     "opf_margin": 0.004373311996459961,
+     "opf": [
+      14,
+      41,
+      45,
+      126
+     ],
+     "backend": [
+      14,
+      45,
+      102,
+      126
+     ],
+     "layer_median_margin": 0.00960308313369751
+    },
+    {
+     "layer": 4,
+     "token": 574,
+     "opf_margin": 0.0002002418041229248,
+     "opf": [
+      30,
+      75,
+      89,
+      102
+     ],
+     "backend": [
+      2,
+      30,
+      75,
+      102
+     ],
+     "layer_median_margin": 0.00960308313369751
+    },
+    {
+     "layer": 5,
+     "token": 572,
+     "opf_margin": 0.00011220574378967285,
+     "opf": [
+      17,
+      32,
+      59,
+      91
+     ],
+     "backend": [
+      32,
+      59,
+      68,
+      91
+     ],
+     "layer_median_margin": 0.005372054874897003
+    },
+    {
+     "layer": 6,
+     "token": 572,
+     "opf_margin": 0.00019427388906478882,
+     "opf": [
+      24,
+      43,
+      81,
+      126
+     ],
+     "backend": [
+      43,
+      81,
+      111,
+      126
+     ],
+     "layer_median_margin": 0.004449911415576935
+    },
+    {
+     "layer": 6,
+     "token": 573,
+     "opf_margin": 0.0009770467877388,
+     "opf": [
+      75,
+      110,
+      115,
+      126
+     ],
+     "backend": [
+      24,
+      75,
+      110,
+      115
+     ],
+     "layer_median_margin": 0.004449911415576935
+    },
+    {
+     "layer": 6,
+     "token": 574,
+     "opf_margin": 0.0037735626101493835,
+     "opf": [
+      44,
+      86,
+      104,
+      105
+     ],
+     "backend": [
+      44,
+      86,
+      105,
+      126
+     ],
+     "layer_median_margin": 0.004449911415576935
+    },
+    {
+     "layer": 7,
+     "token": 508,
+     "opf_margin": 0.00014869868755340576,
+     "opf": [
+      32,
+      86,
+      119,
+      127
+     ],
+     "backend": [
+      32,
+      62,
+      86,
+      119
+     ],
+     "layer_median_margin": 0.00451427698135376
+    }
+   ],
+   "differing_tokens_per_layer": [
+    0,
+    0,
+    0,
+    1,
+    2,
+    1,
+    3,
+    6
+   ],
+   "first_flip": {
+    "layer": 3,
+    "token": 572,
+    "opf_margin": 2.086162567138672e-07,
+    "opf": [
+     14,
+     55,
+     74,
+     104
+    ],
+    "backend": [
+     14,
+     55,
+     74,
+     103
+    ],
+    "layer_median_margin": 0.024892657995224
+   }
+  },
+  {
+   "id": "spy-medical-1556",
+   "tokens": 548,
+   "flips": [
+    {
+     "layer": 4,
+     "token": 500,
+     "opf_margin": 7.450580596923828e-08,
+     "opf": [
+      11,
+      14,
+      41,
+      100
+     ],
+     "backend": [
+      11,
+      14,
+      41,
+      45
+     ],
+     "layer_median_margin": 0.00848039984703064
+    },
+    {
+     "layer": 6,
+     "token": 450,
+     "opf_margin": 1.5243887901306152e-05,
+     "opf": [
+      25,
+      37,
+      104,
+      112
+     ],
+     "backend": [
+      32,
+      37,
+      104,
+      112
+     ],
+     "layer_median_margin": 0.0042737796902656555
+    },
+    {
+     "layer": 6,
+     "token": 500,
+     "opf_margin": 0.0012801140546798706,
+     "opf": [
+      6,
+      24,
+      75,
+      78
+     ],
+     "backend": [
+      24,
+      75,
+      81,
+      110
+     ],
+     "layer_median_margin": 0.0042737796902656555
+    },
+    {
+     "layer": 7,
+     "token": 344,
+     "opf_margin": 4.716217517852783e-05,
+     "opf": [
+      26,
+      44,
+      60,
+      126
+     ],
+     "backend": [
+      44,
+      60,
+      95,
+      126
+     ],
+     "layer_median_margin": 0.005154535174369812
+    },
+    {
+     "layer": 7,
+     "token": 450,
+     "opf_margin": 0.005625426769256592,
+     "opf": [
+      42,
+      82,
+      89,
+      117
+     ],
+     "backend": [
+      14,
+      42,
+      82,
+      117
+     ],
+     "layer_median_margin": 0.005154535174369812
+    },
+    {
+     "layer": 7,
+     "token": 451,
+     "opf_margin": 0.00035583972930908203,
+     "opf": [
+      16,
+      18,
+      42,
+      81
+     ],
+     "backend": [
+      16,
+      37,
+      42,
+      81
+     ],
+     "layer_median_margin": 0.005154535174369812
+    },
+    {
+     "layer": 7,
+     "token": 500,
+     "opf_margin": 0.0042931437492370605,
+     "opf": [
+      14,
+      47,
+      89,
+      95
+     ],
+     "backend": [
+      31,
+      43,
+      78,
+      91
+     ],
+     "layer_median_margin": 0.005154535174369812
+    }
+   ],
+   "differing_tokens_per_layer": [
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    2,
+    4
+   ],
+   "first_flip": {
+    "layer": 4,
+    "token": 500,
+    "opf_margin": 7.450580596923828e-08,
+    "opf": [
+     11,
+     14,
+     41,
+     100
+    ],
+    "backend": [
+     11,
+     14,
+     41,
+     45
+    ],
+    "layer_median_margin": 0.00848039984703064
+   }
+  },
+  {
+   "id": "spy-medical-2577",
+   "tokens": 491,
+   "flips": [
+    {
+     "layer": 3,
+     "token": 256,
+     "opf_margin": 8.940696716308594e-08,
+     "opf": [
+      49,
+      63,
+      83,
+      124
+     ],
+     "backend": [
+      55,
+      63,
+      83,
+      124
+     ],
+     "layer_median_margin": 0.02455282211303711
+    },
+    {
+     "layer": 4,
+     "token": 251,
+     "opf_margin": 0.000243261456489563,
+     "opf": [
+      76,
+      84,
+      102,
+      127
+     ],
+     "backend": [
+      84,
+      102,
+      120,
+      127
+     ],
+     "layer_median_margin": 0.00798693299293518
+    },
+    {
+     "layer": 4,
+     "token": 256,
+     "opf_margin": 0.0016124770045280457,
+     "opf": [
+      8,
+      51,
+      62,
+      89
+     ],
+     "backend": [
+      8,
+      51,
+      62,
+      126
+     ],
+     "layer_median_margin": 0.00798693299293518
+    },
+    {
+     "layer": 4,
+     "token": 261,
+     "opf_margin": 0.00015220046043395996,
+     "opf": [
+      11,
+      30,
+      75,
+      91
+     ],
+     "backend": [
+      30,
+      75,
+      85,
+      91
+     ],
+     "layer_median_margin": 0.00798693299293518
+    },
+    {
+     "layer": 4,
+     "token": 263,
+     "opf_margin": 0.0012377798557281494,
+     "opf": [
+      10,
+      17,
+      65,
+      124
+     ],
+     "backend": [
+      10,
+      17,
+      58,
+      65
+     ],
+     "layer_median_margin": 0.00798693299293518
+    },
+    {
+     "layer": 5,
+     "token": 255,
+     "opf_margin": 0.000630892813205719,
+     "opf": [
+      10,
+      11,
+      24,
+      105
+     ],
+     "backend": [
+      11,
+      17,
+      24,
+      105
+     ],
+     "layer_median_margin": 0.00414792075753212
+    },
+    {
+     "layer": 5,
+     "token": 256,
+     "opf_margin": 0.0036245621740818024,
+     "opf": [
+      24,
+      56,
+      68,
+      84
+     ],
+     "backend": [
+      24,
+      32,
+      59,
+      68
+     ],
+     "layer_median_margin": 0.00414792075753212
+    },
+    {
+     "layer": 5,
+     "token": 257,
+     "opf_margin": 0.0006087422370910645,
+     "opf": [
+      24,
+      29,
+      118,
+      123
+     ],
+     "backend": [
+      29,
+      82,
+      118,
+      123
+     ],
+     "layer_median_margin": 0.00414792075753212
+    }
+   ],
+   "differing_tokens_per_layer": [
+    0,
+    0,
+    0,
+    1,
+    4,
+    6,
+    8,
+    11
+   ],
+   "first_flip": {
+    "layer": 3,
+    "token": 256,
+    "opf_margin": 8.940696716308594e-08,
+    "opf": [
+     49,
+     63,
+     83,
+     124
+    ],
+    "backend": [
+     55,
+     63,
+     83,
+     124
+    ],
+    "layer_median_margin": 0.02455282211303711
+   }
+  }
+ ],
+ "rows_with_flips": 10,
+ "rows_compared": 10
+}

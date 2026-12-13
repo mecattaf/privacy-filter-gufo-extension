@@ -1,0 +1,156 @@
+{
+ "schema": "privacy-filter-reference-v1",
+ "host": "build-host",
+ "argv": [
+  "/work/privacy-filter-gufo-extension/tools/reference/capture_reference.py",
+  "--weights",
+  "/models/openai-privacy-filter",
+  "--opf-source",
+  "/work/privacy-filter-gufo-extension.ref/opf",
+  "--cases",
+  "/work/privacy-filter-gufo-extension/tests/fixtures/reference-cases.jsonl",
+  "--out",
+  "/work/privacy-filter-gufo-extension.ref/run1",
+  "--threads",
+  "8"
+ ],
+ "gpu_visibility": {
+  "HIP_VISIBLE_DEVICES": "",
+  "ROCR_VISIBLE_DEVICES": "",
+  "CUDA_VISIBLE_DEVICES": ""
+ },
+ "opf": {
+  "commit": "f7f00ca7fb869683eb732c010299d901457f19c3",
+  "files": {
+   "opf/_model/model.py": "defec4c5e398d948c0cbc09b9429c61f44d4520681250bbae89f0805477dea42",
+   "opf/_core/runtime.py": "b3634f13963e551c259cb45a04b2f37e5552a27bc6e333ad8779ad24d3af4dcb",
+   "opf/_core/decoding.py": "785cc314e62b783bf673fdbed09475125f1975d8f0f5cd8a4ee340257e47c926",
+   "opf/_core/spans.py": "4f245f345ceb6189ba609a5803b71b4b24c85544ea4dc3efb378d09c808172d6",
+   "opf/_core/sequence_labeling.py": "03075733c692c43c4a0a9c08fd03df89d64a4f27e4a93186af22b631ec671c0c",
+   "opf/_api.py": "145843b14d967ea287a6f0d40bea8eba2fcfbb9a0a0076ab436e36183e7be52f",
+   "opf/_common/label_space.py": "623571c1936909def62a9c078d6b42658a2563b727b9211800a1df7249addeac",
+   "opf/_common/constants.py": "159692102facda9b54e5a58709f79ac90b53f9bd08e6aa2ce5ae283ff6ff06e5",
+   "opf/_model/weights.py": "ee5097ecfbceaab3a44741f2e2381ebe3ba408a19cbd4376602547c35d3f93b5"
+  }
+ },
+ "inputs": {
+  "weights_dir": "/models/openai-privacy-filter",
+  "cases_sha256": "80f59580ca2b485323d2a53356de6c042c70414e625e75cddfaaf51d766825a0"
+ },
+ "environment": {
+  "python": "3.13.16 (main, Sep 30 2026, 18:57:20) [GCC 16.2.0]",
+  "torch": "2.14.1",
+  "tiktoken": "0.12.0",
+  "threads": 8
+ },
+ "tokenizer_parity": {
+  "strings": 500,
+  "tokens": 15410,
+  "mismatches": 0,
+  "first_mismatches": []
+ },
+ "runtime": {
+  "fp32": {
+   "n_ctx": 4096,
+   "param_dtype": "torch.float32",
+   "seconds": 333.4
+  },
+  "bf16": {
+   "n_ctx": 4096,
+   "param_dtype": "torch.bfloat16",
+   "seconds": 371.0
+  }
+ },
+ "transformers": {
+  "version": "5.17.0",
+  "seconds": 3.0,
+  "score_bias_max_abs": 0.0,
+  "vs_opf_fp32": {
+   "opf-sample-1": {
+    "max_abs_log_prob": 1.33514404296875e-05,
+    "argmax_equal": true
+   },
+   "opf-sample-2": {
+    "max_abs_log_prob": 9.5367431640625e-06,
+    "argmax_equal": true
+   },
+   "opf-sample-3": {
+    "max_abs_log_prob": 9.5367431640625e-06,
+    "argmax_equal": true
+   },
+   "opf-sample-4": {
+    "max_abs_log_prob": 7.62939453125e-06,
+    "argmax_equal": true
+   },
+   "opf-sample-5": {
+    "max_abs_log_prob": 1.049041748046875e-05,
+    "argmax_equal": true
+   },
+   "whitespace": {
+    "max_abs_log_prob": 7.62939453125e-06,
+    "argmax_equal": true
+   },
+   "unicode-names": {
+    "max_abs_log_prob": 1.1444091796875e-05,
+    "argmax_equal": true
+   },
+   "cjk": {
+    "max_abs_log_prob": 7.62939453125e-06,
+    "argmax_equal": true
+   },
+   "emoji": {
+    "max_abs_log_prob": 1.71661376953125e-05,
+    "argmax_equal": true
+   },
+   "special-token": {
+    "max_abs_log_prob": 3.62396240234375e-05,
+    "argmax_equal": true
+   },
+   "placeholder-like": {
+    "max_abs_log_prob": 1.1444091796875e-05,
+    "argmax_equal": true
+   },
+   "address-date": {
+    "max_abs_log_prob": 9.5367431640625e-06,
+    "argmax_equal": true
+   },
+   "url-ip": {
+    "max_abs_log_prob": 9.5367431640625e-06,
+    "argmax_equal": true
+   },
+   "account": {
+    "max_abs_log_prob": 1.1444091796875e-05,
+    "argmax_equal": true
+   },
+   "code": {
+    "max_abs_log_prob": 9.5367431640625e-06,
+    "argmax_equal": true
+   },
+   "mixed-whitespace": {
+    "max_abs_log_prob": 1.1444091796875e-05,
+    "argmax_equal": true
+   },
+   "crlf": {
+    "max_abs_log_prob": 1.1444091796875e-05,
+    "argmax_equal": true
+   },
+   "html": {
+    "max_abs_log_prob": 1.33514404296875e-05,
+    "argmax_equal": true
+   },
+   "json": {
+    "max_abs_log_prob": 1.1444091796875e-05,
+    "argmax_equal": true
+   },
+   "numbers": {
+    "max_abs_log_prob": 1.1444091796875e-05,
+    "argmax_equal": true
+   },
+   "single-run": {
+    "max_abs_log_prob": 5.7220458984375e-06,
+    "argmax_equal": true
+   }
+  }
+ },
+ "seconds": 713.0
+}

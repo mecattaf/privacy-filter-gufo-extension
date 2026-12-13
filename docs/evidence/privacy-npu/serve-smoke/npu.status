@@ -1,0 +1,2 @@
+decide --npu exit=1 message=1
+serve decision --npu exit=1 message=1

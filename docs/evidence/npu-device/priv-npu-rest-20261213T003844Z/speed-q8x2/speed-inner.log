@@ -1,0 +1,12 @@
+== npu q8x2 bench 512
+loaded in 19.18 s
+run 0: 512 tokens in 1.822 s (281 tokens/s)
+run 1: 512 tokens in 1.691 s (303 tokens/s)
+run 2: 512 tokens in 1.145 s (447 tokens/s)
+{"tokens":512,"backend":"npu-q8x2","window":4096,"threads":8,"load_seconds":19.183788875,"seconds":[1.82194227,1.691296377,1.144855441]}
+== npu q8x2 bench 4096
+loaded in 15.75 s
+run 0: 4096 tokens in 8.153 s (502 tokens/s)
+run 1: 4096 tokens in 6.915 s (592 tokens/s)
+run 2: 4096 tokens in 5.270 s (777 tokens/s)
+{"tokens":4096,"backend":"npu-q8x2","window":4096,"threads":8,"load_seconds":15.750728056,"seconds":[8.153402206,6.914590497,5.269895229]}

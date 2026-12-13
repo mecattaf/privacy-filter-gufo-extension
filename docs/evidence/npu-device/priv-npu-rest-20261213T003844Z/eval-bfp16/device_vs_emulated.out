@@ -1,0 +1,6 @@
+fixtures: 5 rows; spans differ in 0 rows (device-only spans 0, emulated-only 0); Viterbi labels differ in 0 rows
+pii300k: 300 rows; spans differ in 0 rows (device-only spans 0, emulated-only 0); Viterbi labels differ in 0 rows
+spy: 200 rows; spans differ in 2 rows (device-only spans 0, emulated-only 3); Viterbi labels differ in 2 rows
+   labels of the differing spans: {'private_url': 3}
+adversarial: 40 rows; spans differ in 1 rows (device-only spans 3, emulated-only 3); Viterbi labels differ in 1 rows
+   adv-over-4096-mixed device-only [('account_number', 2250, 2282), ('account_number', 11376, 11380), ('account_number', 11381, 11408)] emulated-only [('account_number', 2250, 2254), ('account_number', 2255, 2282), ('account_number', 11376, 11408)]
