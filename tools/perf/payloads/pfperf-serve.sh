@@ -12,6 +12,7 @@ OUT=${1:?kit output directory}
 # shellcheck source=pfperf-env.sh
 . "${PFPERF_ENV:-/var/tmp/extension-tests/gpu-kit/pfperf-env.sh}"
 pf_init "$OUT"
+pf_pin "$MODEL/model.safetensors"
 PORT=${PFPERF_PORT:-18961}
 export HOME=$MODS/home GUFO_EXTENSIONS_DIR=$MODS/store
 pf_note "head=$(cat "$W/pfperf.head.txt" 2> /dev/null)"

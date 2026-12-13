@@ -27,6 +27,7 @@ GUARD_STREAMS=${GUARD_STREAMS:-1}
 PRIVACY_URL=http://127.0.0.1:$PRIVACY_PORT/v1/systemone
 GUARD_URL=http://127.0.0.1:$GUARD_PORT/v1/systemone
 pf_note "head=$(cat "$W/pfperf.head.txt" 2> /dev/null)"
+pf_pin "$MODEL/model.safetensors" "$GUARD_MODEL"/*.safetensors
 pf_sample_comm gufo "$OUT/mem-gufo.tsv"
 
 start_guard() {

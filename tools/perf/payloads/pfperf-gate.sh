@@ -12,6 +12,7 @@ OUT=${1:?kit output directory}
 # shellcheck source=pfperf-env.sh
 . "${PFPERF_ENV:-/var/tmp/extension-tests/gpu-kit/pfperf-env.sh}"
 pf_init "$OUT"
+pf_pin "$MODEL/model.safetensors"
 pf_load_choice
 pf_flags
 pf_note "choice: pack=$PF_PACK threads=$PF_THREADS epilogue=$PF_EPILOGUE small_band=$PF_SMALL_BAND host_kernels=$PF_HOST_KERNELS"

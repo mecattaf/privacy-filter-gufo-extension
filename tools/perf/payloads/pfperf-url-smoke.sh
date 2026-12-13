@@ -19,6 +19,7 @@ ls "$GUFO_EXTENSIONS_DIR" > "$OUT/store.txt" 2>&1
 SMOKE=$SRC/tools/serve_smoke.sh
 printf '%s\n' '{"text": "Hi, I am Maria Garcia. Call me at +1 415 555 0134 or write to maria.garcia@example.org."}' \
   > "$OUT/decide-request.json"
+pf_pin "$MODEL/model.safetensors"
 pf_sample_comm gufo "$OUT/mem-gufo.tsv"
 pf_step decide 300 "$GUFO" decide --model "$MODEL" --request "$OUT/decide-request.json"
 pf_step serve-smoke 600 bash "$SMOKE" "$GUFO" "$MODEL" "$OUT/serve-smoke" "${PFPERF_PORT:-18981}"

@@ -11,6 +11,7 @@ OUT=${1:?kit output directory}
 # shellcheck source=pfperf-env.sh
 . "${PFPERF_ENV:-/var/tmp/extension-tests/gpu-kit/pfperf-env.sh}"
 pf_init "$OUT"
+pf_pin "$MODEL/model.safetensors"
 PFPERF_BUDGET_S=${PFPERF_BUDGET_S:-560}
 REPEAT=${REPEAT:-5}
 PROBE=("${DEV[@]}" "$BASE_BIN/privacy_filter_probe" --model "$MODEL" --backend npu

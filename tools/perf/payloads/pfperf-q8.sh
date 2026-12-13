@@ -11,6 +11,7 @@ OUT=${1:?kit output directory}
 # shellcheck source=pfperf-env.sh
 . "${PFPERF_ENV:-/var/tmp/extension-tests/gpu-kit/pfperf-env.sh}"
 pf_init "$OUT"
+pf_pin "$MODEL/model.safetensors"
 pf_load_choice
 PFPERF_BUDGET_S=${PFPERF_BUDGET_S:-570}
 pf_note "head=$(cat "$W/pfperf.head.txt" 2> /dev/null)"

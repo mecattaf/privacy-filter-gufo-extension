@@ -39,6 +39,41 @@ pf_init() {
   trap pf_finish EXIT
 }
 
+# pf_pin FILE...: keep the weights in the page cache for this job only. The
+# library is on NFS and other jobs churn the page cache, so a load can stall
+# on page-ins for minutes. A helper maps the files read-only and calls
+# mlockall (the kit's npu-test wrapper lifts the memlock limit); it is killed
+# at exit with the samplers. Its locked pages are not counted in any measured
+# process's VmLck. Waits at most PF_PIN_WAIT seconds (default 600).
+pf_pin() {
+  local t0 i pid
+  t0=$(date +%s)
+  "$PY" -I -c '
+import ctypes, mmap, os, sys, time
+t = time.time(); maps = []; total = 0
+for path in sys.argv[1:]:
+    with open(path, "rb") as f:
+        size = os.fstat(f.fileno()).st_size
+        if size:
+            maps.append(mmap.mmap(f.fileno(), size, prot=mmap.PROT_READ)); total += size
+rc = ctypes.CDLL(None, use_errno=True).mlockall(1)
+if rc:  # no memlock: at least read every page once
+    for m in maps:
+        for i in range(0, len(m), mmap.PAGESIZE):
+            m[i]
+print("mlockall rc=%d errno=%d bytes=%d seconds=%.1f" % (rc, ctypes.get_errno(), total, time.time() - t), flush=True)
+time.sleep(86400)
+' "$@" > "$OUT/pin.log" 2>&1 &
+  pid=$!
+  PF_BG+=("$pid")
+  for ((i = 0; i < ${PF_PIN_WAIT:-600}; i++)); do
+    grep -q mlockall "$OUT/pin.log" 2> /dev/null && break
+    kill -0 "$pid" 2> /dev/null || break
+    sleep 1
+  done
+  pf_note "pin: $(tr '\n' ' ' < "$OUT/pin.log") waited=$(($(date +%s) - t0))s"
+}
+
 # pf_elapsed: seconds since pf_init.
 pf_elapsed() { echo $(($(date +%s) - PF_T0)); }
 
