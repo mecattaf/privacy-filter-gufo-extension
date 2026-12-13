@@ -16,3 +16,8 @@ request:
 The entry describes the NPU backend, the only served backend. The CPU
 backend stays in the repository as the tests' reference and is not served. `docs/REVIEW.md` is the
 self-review against the registry's pull request template and `REVIEW.md`.
+
+The draft entry describes release 0.1.0. Release 0.2.0 (packed experts, one
+BfpGemm instance) is added in front of it in the registry's
+`releases` list when it is filed, with its own revision, digest and notes;
+the catalogue fields stay as they are.

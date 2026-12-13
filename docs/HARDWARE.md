@@ -1,6 +1,6 @@
 # Hardware checks
 
-Updated 2026-12-13. The four checks below ran on a Strix Halo XDNA NPU
+Updated 2026-12-13. The four checks N1 to N4 below ran on a Strix Halo XDNA NPU
 (Linux 7.4.0-rc6, in-tree `amdxdna`, firmware 1.1.2.65, Gufo 0.41.0); each
 section ends with its result. Details, builds and evidence directories:
 STATUS.md "NPU on the device"; quality: QUALITY.md section 8. They need a
@@ -8,6 +8,12 @@ machine with an AMD XDNA NPU (`/sys/class/accel/accel0/device/driver` links
 to `amdxdna`, `/dev/accel/accel0` exists), Gufo 0.41.0 with its installed
 NPU programs (`share/gufo/npu/{bfpgemm,q8gemm}`) and an unlimited (or
 large) locked-memory limit for the process: XRT pins the weight arenas.
+
+N5 to N9 (0.2.0, packed experts) were added afterwards and are **not run
+yet**; the commands for each device step are in [RECIPES.md](RECIPES.md).
+N1 to N4 describe 0.1.0's layout (two BfpGemm instances, up to four
+contexts); 0.2.0 opens one instance (up to two contexts) by default and
+`--pack 1x1x1` reproduces the 0.1.0 layout.
 
 Common setup (adjust paths):
 
@@ -139,3 +145,44 @@ to 948. q8x2: 281 to 777. The profile run is in the evidence. Not run: the
 32,768-token bench and a quiet host. The NPU is the only served backend
 (ruling of the release), so this gate no longer decides the default; the
 numbers are reported.
+
+## N5. Packed product on the device (0.2.0; not run yet)
+
+`privacy_filter.npu_device` (`GUFO_PRIVACY_FILTER_PACK=KxGxD` selects another
+geometry): device against emulation for the default pack (3x4x8), device
+packed against device 1x1x1 on layer 0 after the experts (expected bit-equal:
+the packed product equals the unpacked one, NPU-PLAN.md section 7), and the
+epilogue path against the plain `y` path (logits and layer 0 bit-equal). Run
+one backend at a time per process (Q8 aside, the formats of one process share
+the instance). Gate: all three pass; if packed differs from 1x1x1, fall back
+to 1x1x1 with the host changes only (RECIPES.md, fallback). Record whether the
+single instance opens (contexts accepted) and the load time.
+
+## N6. Baseline and packed timing (0.2.0; not run yet)
+
+`pfperf-profile-base` (0.1.0 path with stage timers: per-stage ms, dispatches
+and jobs per layer, pack/npu/unpack, BfpGemm and Q8Gemm unit costs without a
+model) and `pfperf-sweep` (geometry, threads, epilogue, small band, batch,
+host kernels at 128, 300, 512 and 4,096 tokens). The selection rules and the
+targets are in RECIPES.md and PERF.md.
+
+## N7. Frozen evaluation of the chosen configuration (0.2.0; not run yet)
+
+`pfperf-gate`: the four sets on the device, `frozen_eval.py formats` against
+the FP32 run and the emulation baseline, and a row-by-row comparison with the
+0.1.0 device run; every row whose spans moved against 0.1.0 is listed in
+QUALITY.md.
+
+## N8. Service and memory (0.2.0; not run yet)
+
+`pfperf-serve`: the installed module, `serve_smoke.sh`, `service_check.sh`,
+50 sequential and 60 s concurrent 300-token requests, peak VmRSS and VmLck,
+server CPU seconds per 1,000 tokens. Gate 6 (4 GiB) is reported against the
+new figure (target 3.5 GiB).
+
+## N9. Number format and a second NPU user (0.2.0; not run yet)
+
+`pfperf-q8` (q8 and q8x2 steady state against bfp16, geometry 1x1x1) and
+`pfperf-two-npu` (the Qwen3Guard-Stream provider and this one serving at the
+same time: both throughputs alone and together, whether both servers start,
+the kernel log). GPU and NPU work at once is not planned or run.

@@ -1,6 +1,6 @@
 # Performance of the privacy_filter NPU path (0.1.0 and 0.2.0)
 
-Status: **skeleton**. Every table cell below is empty or marked "not run yet"
+Status: **skeleton, plus the CPU-side facts of 0.2.0** (host-stage changes, the fast-kernel decision, the pack arithmetic). Every table cell below is empty or marked "not run yet"
 until a device step fills it in; a figure appears only with its label and the
 kit output directory that measured it. Labels: measured / computed / read /
 assumed / not run.
@@ -104,6 +104,24 @@ once) and the Gufo change that would lift it (draft issue C).
 What moved: rows whose spans differ between 0.2.0 and 0.1.0 on the device are
 listed in QUALITY.md (not run yet). The geometry, thread count and switches
 chosen by the sweep, with the measured medians that decided them: not run yet.
+
+### 4.1 CPU-side facts of 0.2.0 (cpu-tested; emulated Gemm, shared host, read the ratios)
+
+| Host stage, ms at 300 / 4,096 tokens | 0.1.0 path | 0.2.0 |
+|---|---:|---:|
+| attention | 56.7 / 842 | 48.6 / 570 |
+| expert_gather | 3.6 / 356 | 0.6 / 8.6 |
+| weighted_sum | 1.6 / 193 | 1.6 / 14.4 |
+| qkv_bias_rope | 1.1 / 41.7 | 0.9 / 8.7 |
+| bias_swiglu | 5.6 / 97.6 | 5.8 / 59.0 |
+
+Fast host kernels (`--host-kernels fast`), emulated, 3 rounds, median of 12
+steady runs: host stages 689.1 ms (reference) against 711.4 ms (fast) at 4,096
+tokens (-3.2%, rule needs +15%) and 58.1 against 51.7 ms at 300 tokens (+11%).
+They stay off (QUALITY.md section 9). Packed layout, computed: arena
+1,632,632,832 B, one instance, about 2.3 GiB pinned with staging, about 700
+tiles per 300-token window (88 per layer) against 2,500 to 3,000.
+Device figures for all of these: not run yet.
 
 ## 5. Number format: bfp16 against q8 and q8x2
 

@@ -1,0 +1,6 @@
+(4096, 'reference') host_total 689.1 attention 551.1 swiglu 58.8 wall 5047.1  (n=12)
+(4096, 'fast') host_total 711.4 attention 553.2 swiglu 76.0 wall 5037.7  (n=12)
+(300, 'reference') host_total 58.1 attention 44.5 swiglu 5.8 wall 494.3  (n=12)
+(300, 'fast') host_total 51.7 attention 38.0 swiglu 6.2 wall 505.0  (n=12)
+4096 host stages faster with fast: -3.2%  attention -0.4%
+300 host stages faster with fast: 11.0%  attention 14.5%

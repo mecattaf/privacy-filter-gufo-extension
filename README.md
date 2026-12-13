@@ -15,16 +15,19 @@ schema.
 - Weights: original BF16 `model.safetensors` at revision
   `7ffa9a043d54d1be65afb281eddf0ffbe629385b` (2.8 GB), pinned in
   `extension.json` and `models.lock.json`.
-- Memory: the BF16 weights stay memory-mapped and are read in at load
-  (2.8 GB), and the NPU weight arenas are pinned host memory (planned 5.29
-  GB): about 8 GiB resident when serving (measured, docs/QUALITY.md
+- Memory (0.2.0, computed, not run yet on the device): one BfpGemm arena of
+  1,632,632,832 B (1.52 GiB) plus BfpGemm's 780 MiB staging, about 2.3 GiB
+  pinned, and the expert tables of the memory-mapped BF16 weights are
+  released after the upload (about 256 MB of embeddings stay mapped). Target
+  while serving: at most 3.5 GiB resident, **not run yet**. 0.1.0 (measured):
+  two arenas, 4.92 GiB pinned, about 8 GiB resident (docs/QUALITY.md
   section 8).
 - Backends:
 
   | Backend | State |
   | --- | --- |
   | `cpu` (tests only, not served) | FP32 from the BF16 checkpoint; the oracle the tests and the evaluation tools compare the NPU backend with. The provider never constructs it. |
-  | `npu` (AMD XDNA), served | **Measured on a Strix Halo NPU (Linux 7.4.0-rc6, `amdxdna`).** Projections and grouped expert products in bfp16 on Gufo's BfpGemm program, attention, router and SwiGLU on 8 host threads ([docs/NPU-PLAN.md](docs/NPU-PLAN.md)). Starts only where the kernel exposes an XDNA device and refuses otherwise. On the device it passes the number-format gate on the frozen evaluation (below; [docs/QUALITY.md](docs/QUALITY.md) section 8) and runs at about 2,100 tokens/s on 4,096-token windows, about the 8-thread CPU's speed at 512 tokens (busy host). Resident memory about 8 GiB. |
+  | `npu` (AMD XDNA), served | **Measured on a Strix Halo NPU (Linux 7.4.0-rc6, `amdxdna`).** Projections and grouped expert products in bfp16 on Gufo's BfpGemm program, attention, router and SwiGLU on 8 host threads ([docs/NPU-PLAN.md](docs/NPU-PLAN.md)). Starts only where the kernel exposes an XDNA device and refuses otherwise. On the device it passes the number-format gate on the frozen evaluation (below; [docs/QUALITY.md](docs/QUALITY.md) section 8) and runs at about 2,100 tokens/s on 4,096-token windows, about the 8-thread CPU's speed at 512 tokens (busy host). 0.1.0 resident memory about 8 GiB; 0.2.0 figures: not run yet. |
 
 ## Limits (read before relying on it)
 
@@ -61,6 +64,64 @@ backend (FP32), against `opf` FP32:
 
 Nothing was run on a GPU. The NPU rows ran on one Strix Halo NPU; a second
 concurrent NPU user, a long soak and GPU and NPU work at once were not run.
+
+## What 0.2.0 changes (written / cpu-tested; every device figure: not run yet)
+
+0.1.0 profiling (docs/PERF.md) showed that a BfpGemm tile costs the same
+whether it holds 9 useful rows or 512, and that at 4,096 tokens about three
+quarters of the window is host code. 0.2.0 changes both, without changing
+the number format (bfp16 weights, bf16 accumulation):
+
+- **Packed experts.** Several experts share one BfpGemm matrix: a pack of
+  `k_slots x o_slots` experts, expert `m = o_slot * k_slots + k_slot`
+  occupying inputs `[k_slot*640, +640)` and outputs `[o_slot*n, +n)`. The
+  default geometry is 3 x 4 x 8 (K slots x gate/up output slots x down output
+  slots): gate/up packs of 5,120 x 1,920, 11 per layer, down packs 6 per
+  layer, one call per active pack. A token's row is zero except for its
+  expert's K slot, so the product equals the unpacked one bit for bit
+  (cpu-tested: 0 of 30,720 outputs differ for every member position;
+  logits, log-probabilities and spans of the 23 reference cases are
+  bit-identical to the 0.1.0 layout, 1x1x1, in bfp16 and fp32).
+  Whether the device reproduces that is a hardware check: **not run yet**.
+- **One BfpGemm instance** instead of two: arena 1,632,632,832 B, no
+  instance switch inside a window, 780 MiB less staging, two hardware
+  contexts instead of up to four (computed).
+- **Epilogue reads.** Outputs come through `BfpGemm::Call::epilogue`, so only
+  the row's own output slot is converted.
+- **Host workspace.** Every per-window and per-layer buffer is a grow-only
+  member; the expert tables are released after the upload
+  (`ReleaseMappedPages`). Emulated host stages at 4,096 tokens (cpu-tested,
+  shared host, ratios only): expert_gather 356 to 8.6 ms, weighted_sum 193 to
+  14 ms, attention 842 to 570 ms.
+- **Fast host kernels exist and are off.** `host_kernels = fast` (a fixed
+  polynomial exp for the softmax and the SwiGLU sigmoid) gave no measurable
+  host gain on this CPU, so the provider keeps the reference kernels
+  (docs/QUALITY.md section 9).
+- The provider still has no new manifest option and does not batch requests.
+
+Host options of the NPU backend (`NpuBackendOptions`, set by the tools, not
+by the manifest; the provider uses the defaults):
+
+| Option (tool flag) | Default | Meaning |
+| --- | --- | --- |
+| `pack` (`--pack KxGxD`) | 3x4x8 | Pack geometry; `1x1x1` is the 0.1.0 layout (two instances); Q8 formats accept only `1x1x1`. |
+| `epilogue` (`--no-epilogue` turns it off) | on | Read only the row's output slot; off uses the full `y` path and slices. |
+| `host_kernels` (`--host-kernels reference\|fast`) | reference | `fast` replaces `std::exp` in attention and SwiGLU; moves low-order bits. |
+| `small_band_max_tokens` (`--small-band-max-tokens N`) | 0 (off) | For windows of at most N tokens, cut every call into pieces of at most 128 rows so BfpGemm stays on its 128-row program. |
+| `release_tables` | on | Release the mapped expert tables after the last upload. |
+
+Measuring and running the device steps: [docs/RECIPES.md](docs/RECIPES.md);
+profile, targets and results tables: [docs/PERF.md](docs/PERF.md).
+
+| Figure | 0.1.0 (measured, busy host) | 0.2.0 |
+| --- | --- | --- |
+| 128 tokens | 135 to 174 ms | not run yet (target 60 ms) |
+| 300 tokens | about 230 to 260 ms (interpolated) | not run yet (target 80 ms) |
+| 512 tokens | 346 to 387 ms | not run yet (target 130 ms) |
+| 4,096 tokens | 1.90 to 2.03 s | not run yet (target 1.0 s) |
+| Resident memory, serving | 8.30 GiB | not run yet (target 3.5 GiB) |
+| Pinned memory | 4.92 GiB (planned) | about 2.3 GiB (computed) |
+| Frozen evaluation on the device | gate passes (above) | not run yet |
 
 ## Use
 

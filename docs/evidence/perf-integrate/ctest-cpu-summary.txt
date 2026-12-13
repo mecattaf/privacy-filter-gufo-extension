@@ -1,0 +1,6 @@
+1/5 Test #216: privacy_filter.unit ..............   Passed    0.27 sec
+2/5 Test #217: privacy_filter.tokenizer .........   Passed    0.65 sec
+3/5 Test #218: privacy_filter.forward ...........   Passed    7.75 sec
+4/5 Test #219: privacy_filter.npu_unit ..........   Passed    0.76 sec
+5/5 Test #220: privacy_filter.npu_forward .......   Passed  118.43 sec
+100% tests passed out of 5
