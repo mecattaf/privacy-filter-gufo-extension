@@ -1,0 +1,36 @@
+pin: mlockall rc=0 errno=0 bytes=2798989498 seconds=8.9  waited=9s
+head=perf f8b2938fd40fa5e9fdfbd3f80c9b2e0c4713837d
+source /work/pfperf (git archive of this head)
+build /work/pfperf.build, built at ca47ccb996e28121efd55f141ad26355fcb7b602 (code identical; only docs, evidence and registry README changed after it)
+modules /work/pfperf.modules/{home,store}
+011f66f payloads pin
+geo-1x1x1-300 rc=0 seconds=6
+geo-3x1x1-300 rc=0 seconds=5
+geo-3x2x4-300 rc=0 seconds=4
+geo-3x4x8-300 rc=0 seconds=6
+geo-6x4x8-300 rc=0 seconds=6
+geo-1x1x1-4096 rc=0 seconds=10
+geo-3x1x1-4096 rc=0 seconds=9
+geo-3x2x4-4096 rc=0 seconds=10
+geo-3x4x8-4096 rc=0 seconds=13
+geo-6x4x8-4096 rc=0 seconds=15
+geo-1x1x1-128 rc=0 seconds=5
+geo-3x1x1-128 rc=0 seconds=4
+geo-3x2x4-128 rc=0 seconds=4
+geo-3x4x8-128 rc=0 seconds=6
+geo-6x4x8-128 rc=0 seconds=6
+geo-1x1x1-512 rc=0 seconds=6
+geo-3x1x1-512 rc=0 seconds=5
+geo-3x2x4-512 rc=0 seconds=5
+geo-3x4x8-512 rc=0 seconds=5
+geo-6x4x8-512 rc=0 seconds=7
+geometry=3x4x8
+threads-2-300 rc=0 seconds=7
+threads-4-300 rc=0 seconds=7
+noepilogue-300 rc=0 seconds=9
+smallband-300 rc=0 seconds=6
+batch4-300 rc=0 seconds=8
+hostkernels-reference-300 rc=0 seconds=6
+hostkernels-fast-300 rc=0 seconds=6
+choice: PF_PACK=3x4x8 PF_THREADS=8 PF_EPILOGUE=1 PF_SMALL_BAND=0 PF_HOST_KERNELS=reference 
+total seconds=195 kernel_lines=0

@@ -10,7 +10,7 @@
       cargoDeps = pkgs.rustPlatform.importCargoLock {
         lockFile = ./src/privacy_filter/tokenizer-rs/Cargo.lock;
       };
-      modules = pkgs.runCommand "gufo-privacy-filter-modules-0.1.0" {
+      modules = pkgs.runCommand "gufo-privacy-filter-modules-0.2.0" {
         CARGO_BUILD_JOBS = "4";
       } ''
         export CARGO_HOME="$TMPDIR/cargo-home"

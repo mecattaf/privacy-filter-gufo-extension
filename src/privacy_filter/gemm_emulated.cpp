@@ -2,8 +2,14 @@
 // CPU emulation of the NPU programs' matrix products (npu_formats.hpp), and
 // an fp32 variant that runs the CPU backend's own kernels. Each output row
 // is computed by exactly one task, so results do not depend on the thread
-// count.
+// count. A pack (UploadPack) keeps its members as separate matrices and
+// sends each row of a packed call to its member's matrix: the result is the
+// member's product, which the device's packed product equals bit for bit
+// (npu_formats.hpp BfpProduct; privacy_filter.npu_unit runs the kernel
+// emulation on the wide packed matrix to check it), and the emulation's cost
+// does not depend on the pack geometry.
 #include <algorithm>
+#include <deque>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -33,28 +39,87 @@ public:
     std::vector<int> ids;
     const std::lock_guard lock(mutex_);
     for (auto& m : made) {
-      ids.push_back(static_cast<int>(matrices_.size()));
+      ids.push_back(static_cast<int>(entries_.size()));
+      entries_.push_back(Entry{{static_cast<int>(matrices_.size())}, false});
       matrices_.push_back(std::move(m));
     }
     return ids;
   }
 
-  void Run(std::span<const GemmCall> calls) override {
-    struct Item {
-      const GemmCall* call;
-      std::size_t r0, r1;
-    };
-    std::vector<Item> items;
-    for (const auto& c : calls) {
-      if (c.id < 0 || static_cast<std::size_t>(c.id) >= matrices_.size())
-        throw std::invalid_argument("unknown matrix id");
-      for (std::size_t r0 = 0; r0 < c.rows; r0 += kRowsPerTask)
-        items.push_back({&c, r0, std::min(c.rows, r0 + kRowsPerTask)});
+  // Every member becomes a matrix of its own; the pack records them in
+  // member order (-1: missing).
+  std::vector<int> UploadPack(std::span<const PackView> packs, int) override {
+    std::vector<const MatrixView*> views;
+    for (const auto& p : packs) {
+      if (p.k_slots < 1 || p.o_slots < 1 ||
+          p.members.size() > static_cast<std::size_t>(p.k_slots * p.o_slots) ||
+          p.k_slots * p.o_slots > npu::kMaxPackMembers)
+        throw std::invalid_argument("privacy-filter: bad pack");
+      if ((format_ == npu::Format::kQ8 || format_ == npu::Format::kQ8x2) &&
+          p.k_slots * p.o_slots != 1)
+        throw std::invalid_argument(
+            "privacy-filter: number format " + std::string(npu::FormatName(format_)) +
+            " supports only pack geometry 1x1x1 (packed expert matrices need bfp16)");
+      for (const auto& v : p.members)
+        if (v.w)
+          views.push_back(&v);
     }
-    pool_.For(items.size(), 1, [&](std::size_t a, std::size_t b) {
+    std::vector<Matrix> made(views.size());
+    pool_.For(views.size(), 1, [&](std::size_t a, std::size_t b) {
       for (std::size_t i = a; i < b; ++i)
-        Product(matrices_[static_cast<std::size_t>(items[i].call->id)],
-                *items[i].call, items[i].r0, items[i].r1);
+        made[i] = Make(*views[i]);
+    });
+    std::vector<int> ids;
+    const std::lock_guard lock(mutex_);
+    std::size_t next = 0;
+    for (const auto& p : packs) {
+      Entry e;
+      e.packed = true;
+      for (const auto& v : p.members) {
+        if (!v.w) {
+          e.members.push_back(-1);
+          continue;
+        }
+        e.members.push_back(static_cast<int>(matrices_.size()));
+        matrices_.push_back(std::move(made[next++]));
+      }
+      ids.push_back(static_cast<int>(entries_.size()));
+      entries_.push_back(std::move(e));
+    }
+    return ids;
+  }
+
+  void Run(std::span<const GemmCall> calls) override {
+    // Work items of at most kRowsPerTask rows of one matrix: a plain call
+    // in pieces, a packed call in runs of rows with the same member.
+    items_.clear();
+    for (const auto& c : calls) {
+      if (c.id < 0 || static_cast<std::size_t>(c.id) >= entries_.size())
+        throw std::invalid_argument("unknown matrix id");
+      const Entry& e = entries_[static_cast<std::size_t>(c.id)];
+      if (e.packed != (c.member != nullptr))
+        throw std::invalid_argument(e.packed ? "a call on a pack needs member"
+                                             : "member on a plain matrix");
+      for (std::size_t r0 = 0; r0 < c.rows;) {
+        int m = e.members[0];
+        std::size_t r1 = std::min(c.rows, r0 + kRowsPerTask);
+        if (c.member) {
+          const std::uint8_t member = c.member[r0];
+          if (member >= e.members.size() || e.members[member] < 0)
+            throw std::invalid_argument("call row names a missing pack member");
+          m = e.members[member];
+          std::size_t end = r0 + 1;
+          while (end < r1 && c.member[end] == member)
+            ++end;
+          r1 = end;
+        }
+        items_.push_back({&c, &matrices_[static_cast<std::size_t>(m)], r0, r1});
+        r0 = r1;
+      }
+    }
+    pool_.For(items_.size(), 1, [&](std::size_t a, std::size_t b) {
+      for (std::size_t i = a; i < b; ++i)
+        Product(*items_[i].matrix, *items_[i].call, items_[i].r0, items_[i].r1);
     });
     ++counters_.runs;
     counters_.calls += calls.size();
@@ -76,6 +141,18 @@ private:
     npu::Q8Weights q8;  // shape only after PrepareQ8 (codes moved there)
     npu::Q8Device q8_device;
     npu::BfpWeights bfp;
+  };
+
+  // An id: one matrix, or a pack's members (indices into matrices_).
+  struct Entry {
+    std::vector<int> members;
+    bool packed = false;
+  };
+
+  struct Item {
+    const GemmCall* call;
+    const Matrix* matrix;
+    std::size_t r0, r1;
   };
 
   Matrix Make(const MatrixView& v) const {
@@ -136,7 +213,9 @@ private:
   ThreadPool& pool_;
   std::string name_;
   std::mutex mutex_;
-  std::vector<Matrix> matrices_;
+  std::deque<Matrix> matrices_;  // stable addresses for Item
+  std::vector<Entry> entries_;
+  std::vector<Item> items_;      // Run's work list, reused
   GemmCounters counters_;
 };
 

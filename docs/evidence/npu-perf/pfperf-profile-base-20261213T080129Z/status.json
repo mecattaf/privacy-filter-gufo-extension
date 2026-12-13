@@ -1,0 +1,10 @@
+{
+ "step": "pfperf-profile-base",
+ "rc": 0,
+ "started": "2026-12-13T08:01:29Z",
+ "ended": "2026-12-13T08:04:20Z",
+ "peak_gtt": 17235968,
+ "min_avail_kib": 54580856,
+ "contention": false,
+ "note": "payload finished"
+}

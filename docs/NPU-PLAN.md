@@ -1,8 +1,10 @@
 # NPU backend: placement, plan arithmetic, emulation
 
 Updated 2026-12-11; device results of 2026-12-13 are in STATUS.md "NPU on
-the device" and QUALITY.md section 8, and only the note in section 5
-changed here. Evidence labels as in [STATUS.md](STATUS.md). **Nothing in
+the device" and QUALITY.md section 8. Section 7 (0.2.0, packed experts, one
+BfpGemm instance) was added afterwards; sections 3 and 5 describe the 0.1.0
+layout (pack geometry 1x1x1, which the code still supports) and are kept as
+the baseline. Section 7 was measured on the device on 2026-12-13 (PERF.md, STATUS.md "0.2.0 on the device"). Evidence labels as in [STATUS.md](STATUS.md). **Nothing in
 this plan ran on an NPU when it was written.** The machine it was built on
 then had no XDNA device node (`/sys/class/accel` was empty, there was no
 `/dev/accel`), and no step of that work opened an NPU or GPU. Everything
@@ -300,3 +302,84 @@ NPU are open until `docs/HARDWARE.md` item N4 runs.
 
 See [QUALITY.md](QUALITY.md) section 6 for the per-format results on the
 frozen evaluation and the choice of the default format.
+
+## 7. 0.2.0: packed experts and one instance (computed, cpu-tested, then measured on the device)
+
+Why: a BfpGemm tile costs the same whether it holds 9 useful rows or 512,
+and the 0.1.0 layout padded K 640 to 1,024 and the outputs 640 / 1,280 to
+1,024 / 2,048, so a 300-token window computed 22 to 26 times the rows it
+needed and streamed 2.56 times the weight bytes the format needs. The device
+profile of 0.1.0 (about 91 us per tile at padded K 1,024, a 4,096-token
+window with three quarters of its time in host code) is in PERF.md.
+
+**Pack.** One BfpGemm matrix holds `k_slots x o_slots` experts. Member
+`m = o_slot * k_slots + k_slot` occupies inputs `[k_slot*640, k_slot*640+640)`
+and outputs `[o_slot*n, o_slot*n+n)` (n = 1,280 gate/up, 640 down); other
+cells of its rows and columns belong to other members; missing members of the
+last pack are zero. BF16 bit patterns are copied (`BuildPackBf16`), nothing is
+re-rounded. A token routed to an expert goes into its pack's call as one
+row that is zero except for its 640 inputs at the expert's K slot; only the
+expert's output slot is read back (`Call::epilogue`, or the full `y` and a
+slice with `--no-epilogue`). All pairs of all experts of a pack share the
+band, one call per active pack.
+
+**Why results do not move** (read from the kernel, confirmed on the CPU, to
+be confirmed on the device): rows are encoded in blocks of 8 values and 640 is
+a multiple of 8; the kernel accumulates per 64 inputs in K order and stores C
+as bf16 after each 64, and 640 is a multiple of 64; zero chunks before leave C
+at zero and zero chunks after re-store an unchanged bf16 value; outputs are
+independent. The emulation computes each row against its own member matrix
+exactly as 0.1.0 does, so it is independent of the geometry and its cost does
+not grow. `privacy_filter.npu_unit` checks the wide product against every
+member's own product bit for bit.
+
+**Geometries** (`PackGeometry{k_slots, o_slots_gate_up, o_slots_down}`, load
+time parameter, default 3x4x8; arena bytes exact, `PackArenaBytes`; one
+BfpGemm instance holds at most 2 GiB):
+
+| Geometry | gate/up pack n x k (groups, kp) | Packs per layer, gate/up + down | Arena, 8 layers | Instances | Tiles per layer, short window | Fill |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 1x1x1 (0.1.0) | 1,280 x 640 (2, 1,024) | 128 + 128 | 2 x 1,826,095,104 | 2 | up to 387 | 39% |
+| 3x1x1 | 1,280 x 1,920 (2, 2,048) | 43 + 43 | 2,463,105,024 | 2 | 132 | 59% |
+| 3x2x4 | 2,560 x 1,920 (3, 2,048) | 22 + 11 | 1,896,873,984 | 1 | 102 | 75% |
+| **3x4x8 (default)** | 5,120 x 1,920 (5, 2,048) | 11 + 6 | **1,632,632,832 (1.52 GiB)** | 1 | 88 | 88% |
+| 6x4x8 | 5,120 x 3,840 (5, 4,096) | 6 + 3 | 1,727,004,672 | 1 | 48 | 83% |
+| 1x4x8 | 5,120 x 640 (5, 1,024) | 32 + 16 | 2,293,235,712 | 2 | 243 | 62% |
+
+Pinned memory with the default: the arena plus one instance's staging
+(780 MiB, section 3) = about 2.3 GiB, against 4.92 GiB. Tiles per window at 300
+tokens fall from about 2,500 to 3,000 to about 700. A tile at kp 2,048 costs
+more than one at kp 1,024 (Gufo's notes: 43 us at K 512, 92 us at K 2,048;
+about 91 us at kp 1,024 measured on 0.1.0), so the expected gain at short
+windows is 2 to 3 times. Measured (PERF.md section 4.1, one interleaved job):
+1.72 times at 300 tokens, 1.52 at 512, none at 128 (every pack is active and
+each kp 2,048 tile is dearer). At 4,096 tokens the packed layout needs about
+as many tiles as 0.1.0 (348 against 410 per layer, each dearer): measured, the
+packed expert Gemms there cost 497 ms against 263 ms at 1x1x1 (sweep job,
+under CPU-lane load), and the window
+still gains 1.58 times from the host changes below, not from packing. On the
+device the packed product equals the unpacked one bit for bit (21 of 21 cases,
+layer 0 and logits). Q8 formats
+do not support packs (geometry must be 1x1x1; a clear error otherwise).
+
+**One instance** instead of two: no instance switch inside a window (the two
+switches per window of section 3 disappear), 780 MiB less staging, two
+hardware contexts (`bfpgemm` and `bfpgemm_s`) instead of up to four. Whether
+the driver accepts two beside another NPU user is a device check
+(RECIPES.md, `pfperf-two-npu`).
+
+**Host changes** (no change of arithmetic unless `host_kernels = fast`):
+every per-window and per-layer vector is a grow-only member buffer; the
+mapped expert tables are released after the last upload
+(`ReleaseMappedPages`; not for the fp32 emulation, which multiplies by them
+in place); `Backend::ForwardBatch` runs several windows in one pass (used by
+`--bench-batch`, not by the provider); `small_band_max_tokens` cuts every call
+into pieces of at most 128 rows for short windows so BfpGemm stays on its
+128-row program (it enters it on the 4th consecutive short Run); the device
+Gemm calls `npu::BfpBatchSafeOrder` before every Run, as in 0.1.0. Pairs are
+sorted by (pack, expert), and the device Gemm requires the packed calls of one
+Run to share their K slot layout.
+
+**Fast exp** (`host_kernels = fast`): a fixed-polynomial vector `exp`
+(measured max relative error 8.1e-8) for the attention softmax and the SwiGLU
+sigmoid. Off in 0.2.0: QUALITY.md section 9.

@@ -1,0 +1,10 @@
+{
+ "step": "pfperf-serve",
+ "rc": 0,
+ "started": "2026-12-13T08:50:32Z",
+ "ended": "2026-12-13T08:56:31Z",
+ "peak_gtt": 25669632,
+ "min_avail_kib": 123965640,
+ "contention": false,
+ "note": "payload finished"
+}

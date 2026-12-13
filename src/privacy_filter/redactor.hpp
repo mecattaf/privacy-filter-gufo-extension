@@ -13,6 +13,7 @@
 
 #include "backend.hpp"
 #include "decoding.hpp"
+#include "profile.hpp"
 #include "tokenizer.hpp"
 
 namespace privacy_filter {
@@ -51,7 +52,7 @@ public:
   // request (0: unbounded).
   Redactor(const LabelSpace& labels, const ViterbiBiases& biases,
            const Tokenizer& tokenizer, Backend& backend, std::size_t window,
-           std::size_t max_tokens);
+           std::size_t max_tokens, StageProfile* profile = nullptr);
 
   Prediction Predict(std::string_view text, const RedactOptions& options);
   // The opf schema_version 1 result (OUTPUT_SCHEMAS.md), plus byte offsets
@@ -78,6 +79,7 @@ private:
   Backend& backend_;
   std::size_t window_;
   std::size_t max_tokens_;
+  StageProfile* profile_ = nullptr;  // stage timers; null: off
 };
 
 }  // namespace privacy_filter

@@ -1,0 +1,46 @@
+{
+ "base_4096_s": 1.4551,
+ "rows": [
+  {
+   "geometry": "1x1x1",
+   "median_300_s": 0.28,
+   "median_4096_s": 1.1855,
+   "arena_bytes": 3650000000,
+   "one_instance": false,
+   "eligible": false
+  },
+  {
+   "geometry": "3x1x1",
+   "median_300_s": 0.2535,
+   "median_4096_s": 1.353,
+   "arena_bytes": 2460000000,
+   "one_instance": false,
+   "eligible": false
+  },
+  {
+   "geometry": "3x2x4",
+   "median_300_s": 0.2065,
+   "median_4096_s": 1.3690000000000002,
+   "arena_bytes": 1900000000,
+   "one_instance": true,
+   "eligible": true
+  },
+  {
+   "geometry": "3x4x8",
+   "median_300_s": 0.1845,
+   "median_4096_s": 1.522,
+   "arena_bytes": 1632632832,
+   "one_instance": true,
+   "eligible": true
+  },
+  {
+   "geometry": "6x4x8",
+   "median_300_s": 0.1785,
+   "median_4096_s": 1.9209999999999998,
+   "arena_bytes": 1730000000,
+   "one_instance": true,
+   "eligible": false
+  }
+ ],
+ "chosen": "3x4x8"
+}

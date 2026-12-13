@@ -1,0 +1,10 @@
+{
+ "step": "pfperf-sweep",
+ "rc": 0,
+ "started": "2026-12-13T08:05:43Z",
+ "ended": "2026-12-13T08:11:59Z",
+ "peak_gtt": 17235968,
+ "min_avail_kib": 86448328,
+ "contention": false,
+ "note": "payload finished"
+}

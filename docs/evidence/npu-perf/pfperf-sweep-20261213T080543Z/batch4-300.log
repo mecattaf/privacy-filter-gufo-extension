@@ -1,0 +1,8 @@
+loaded in 3.91 s
+batch of 4 windows equals 4 Forward calls: yes
+run 0: 1200 tokens in 0.468 s (2566 tokens/s)
+run 1: 1200 tokens in 0.463 s (2594 tokens/s)
+run 2: 1200 tokens in 0.465 s (2580 tokens/s)
+run 3: 1200 tokens in 0.461 s (2602 tokens/s)
+run 4: 1200 tokens in 0.464 s (2584 tokens/s)
+{"tokens":1200,"backend":"npu-bfp16","window":4096,"threads":8,"load_seconds":3.911667069,"seconds":[0.467637818,0.462572917,0.465141953,0.46110715,0.464330377],"checksum":"71ae61fa4416bf8f","batch":4,"batch_equals_forward":true,"pack":"3x4x8","epilogue":true,"host_kernels":"reference","small_band_max_tokens":0}

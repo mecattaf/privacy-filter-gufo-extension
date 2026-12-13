@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <stdexcept>
 #include <tuple>
 
@@ -39,13 +40,15 @@ std::vector<DetectedSpan> SelectNonOverlapping(
 
 Redactor::Redactor(const LabelSpace& labels, const ViterbiBiases& biases,
                    const Tokenizer& tokenizer, Backend& backend,
-                   std::size_t window, std::size_t max_tokens)
+                   std::size_t window, std::size_t max_tokens,
+                   StageProfile* profile)
     : labels_(labels),
       decoder_(labels, biases),
       tokenizer_(tokenizer),
       backend_(backend),
       window_(window),
-      max_tokens_(max_tokens) {
+      max_tokens_(max_tokens),
+      profile_(profile) {
   if (window_ == 0 || window_ > backend_.MaxWindow())
     throw std::invalid_argument("privacy-filter window must be 1.." +
                                 std::to_string(backend_.MaxWindow()));
@@ -63,8 +66,12 @@ std::vector<float> Redactor::LogProbs(const std::vector<std::int32_t>& ids) {
     backend_.Forward(std::span(ids).subspan(first, count), &logits);
     if (logits.size() != count * classes)
       throw std::runtime_error("backend returned the wrong logit count");
-    kernels::LogSoftmax(logits.data(), count, classes,
-                        out.data() + first * classes);
+    {
+      // The log-softmax is the last per-window host step; counted with the head.
+      const StageProfile::Scope timer(profile_, Stage::final_head);
+      kernels::LogSoftmax(logits.data(), count, classes,
+                          out.data() + first * classes);
+    }
   }
   return out;
 }
@@ -72,7 +79,10 @@ std::vector<float> Redactor::LogProbs(const std::vector<std::int32_t>& ids) {
 Prediction Redactor::Predict(std::string_view text,
                              const RedactOptions& options) {
   Prediction prediction;
+  std::optional<StageProfile::Scope> timer;
+  timer.emplace(profile_, Stage::tokenize);
   const Encoding encoding = tokenizer_.Encode(text);
+  timer.reset();
   prediction.text = std::string(text);
   if (encoding.ids.empty())
     return prediction;
@@ -85,11 +95,13 @@ Prediction Redactor::Predict(std::string_view text,
   prediction.log_probs = LogProbs(encoding.ids);
   const std::size_t tokens = encoding.ids.size();
   const std::size_t classes = labels_.token_labels.size();
+  timer.emplace(profile_, Stage::viterbi);
   if (options.decode_mode == "viterbi")
     prediction.labels = decoder_.Decode(prediction.log_probs.data(), tokens);
   else
     prediction.labels =
         ArgmaxLabels(prediction.log_probs.data(), tokens, classes);
+  timer.emplace(profile_, Stage::spans_json);
   const auto token_spans = LabelsToSpans(prediction.labels, labels_);
 
   prediction.decoded_mismatch = !encoding.round_trips;
@@ -138,7 +150,9 @@ Value Redactor::Redact(std::string_view text, const RedactOptions& options) {
     throw std::invalid_argument("output_mode must be typed or redacted");
   if (options.decode_mode != "viterbi" && options.decode_mode != "argmax")
     throw std::invalid_argument("decode_mode must be viterbi or argmax");
-  return Result(Predict(text, options), options);
+  const Prediction prediction = Predict(text, options);
+  const StageProfile::Scope timer(profile_, Stage::spans_json);
+  return Result(prediction, options);
 }
 
 Value Redactor::Result(const Prediction& prediction,

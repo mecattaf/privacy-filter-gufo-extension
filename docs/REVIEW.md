@@ -41,10 +41,13 @@ written; the registry pull request carries the current state. Evidence labels as
   emulation are compiled into the module for tests and references and are never
   selected. The q8x2 format is not served (Gufo's Q8Gemm instruction cache
   exhausted NPU buffer space on the device).
-- The bfp16 expert weights need two BfpGemm program instances (the padded
-  layout exceeds one 2 GiB arena; `docs/NPU-PLAN.md` section 3), which is up
-  to four hardware contexts; whether the driver accepts them is checked in
-  `docs/HARDWARE.md` N1.
+- 0.1.0: the bfp16 expert weights need two BfpGemm program instances (the
+  padded layout exceeds one 2 GiB arena; `docs/NPU-PLAN.md` section 3), which
+  is up to four hardware contexts; the driver accepted them (`docs/HARDWARE.md`
+  N1). 0.2.0 packs 12 or 24 experts per matrix (`docs/NPU-PLAN.md` section 7)
+  and needs one instance (arena 1,632,632,832 B, up to two contexts); measured
+  on the device on 2026-12-13 (`docs/PERF.md`, `docs/STATUS.md` "0.2.0 on the
+  device"), including a second NPU extension serving beside it.
 - Q8Gemm caches an instruction stream per distinct call list, unbounded for
   data-dependent expert calls (`docs/NPU-PLAN.md` section 5); the default
   format uses BfpGemm.

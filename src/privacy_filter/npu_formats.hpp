@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <vector>
 
@@ -102,5 +103,26 @@ void BfpProduct(const BfpWeights& weights, const float* x, std::size_t r0,
 
 // Round to nearest even, as host::FloatToBf16 and the core's conv_even.
 float RoundBf16(float value);
+
+// ---------------------------------------------------------------- packs
+
+// One member of a pack (npu_plan.hpp, PackGeometry): BF16 element (o, i) of
+// its n x k matrix at w[o * row_stride + i * col_stride]; a null w is a
+// missing member (zero).
+struct Bf16Matrix {
+  const std::uint16_t* w = nullptr;
+  std::size_t row_stride = 0;
+  std::size_t col_stride = 1;
+};
+
+// The pack as BfpGemm::UploadBf16 takes it, row-major
+// [o_slots * n][k_slots * k] BF16 in *out (resized, reused): member m
+// (m = o_slot * k_slots + k_slot, at most k_slots * o_slots members) at
+// outputs [o_slot * n, +n) and inputs [k_slot * k, +k). The members tile the
+// pack; missing members are zero. Bit patterns are copied, nothing is
+// rounded. Runs on Gufo's host thread pool.
+void BuildPackBf16(int n, int k, int k_slots, int o_slots,
+                   std::span<const Bf16Matrix> members,
+                   std::vector<std::uint16_t>* out);
 
 }  // namespace privacy_filter::npu

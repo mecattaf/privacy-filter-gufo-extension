@@ -15,16 +15,17 @@ schema.
 - Weights: original BF16 `model.safetensors` at revision
   `7ffa9a043d54d1be65afb281eddf0ffbe629385b` (2.8 GB), pinned in
   `extension.json` and `models.lock.json`.
-- Memory: the BF16 weights stay memory-mapped and are read in at load
-  (2.8 GB), and the NPU weight arenas are pinned host memory (planned 5.29
-  GB): about 8 GiB resident when serving (measured, docs/QUALITY.md
-  section 8).
+- Memory (0.2.0, measured on the device): **3.08 GiB resident while serving,
+  3.48 GiB peak** at load. One BfpGemm arena of 1,632,632,832 B (1.52 GiB)
+  plus BfpGemm's 780 MiB staging (computed); each layer's memory-mapped
+  expert tables are released as soon as the layer is uploaded. 0.1.0: two
+  arenas, 8.30 GiB peak (docs/PERF.md section 4.2).
 - Backends:
 
   | Backend | State |
   | --- | --- |
   | `cpu` (tests only, not served) | FP32 from the BF16 checkpoint; the oracle the tests and the evaluation tools compare the NPU backend with. The provider never constructs it. |
-  | `npu` (AMD XDNA), served | **Measured on a Strix Halo NPU (Linux 7.4.0-rc6, `amdxdna`).** Projections and grouped expert products in bfp16 on Gufo's BfpGemm program, attention, router and SwiGLU on 8 host threads ([docs/NPU-PLAN.md](docs/NPU-PLAN.md)). Starts only where the kernel exposes an XDNA device and refuses otherwise. On the device it passes the number-format gate on the frozen evaluation (below; [docs/QUALITY.md](docs/QUALITY.md) section 8) and runs at about 2,100 tokens/s on 4,096-token windows, about the 8-thread CPU's speed at 512 tokens (busy host). Resident memory about 8 GiB. |
+  | `npu` (AMD XDNA), served | **Measured on a Strix Halo NPU (Linux 7.4.0-rc6, `amdxdna`).** Projections and grouped expert products in bfp16 on Gufo's BfpGemm program, attention, router and SwiGLU on 8 host threads ([docs/NPU-PLAN.md](docs/NPU-PLAN.md)). Starts only where the kernel exposes an XDNA device and refuses otherwise. On the device it passes the number-format gate on the frozen evaluation (below; [docs/QUALITY.md](docs/QUALITY.md) sections 8 and 9). 0.2.0: a 300-token request in 125 ms (p50, served), 4,096-token windows at 4,464 tokens/s, 3.1 GiB resident ([docs/PERF.md](docs/PERF.md)). |
 
 ## Limits (read before relying on it)
 
@@ -56,19 +57,91 @@ backend (FP32), against `opf` FP32:
 | CPU throughput, shared host | 2,280 to 2,640 tokens/s with 8 threads, 3,060 to 3,710 with 16 | measured |
 | NPU number formats on the frozen evaluation, against the FP32 run | all three pass the proposed gate (recall at most 0.5 point lower, fixtures unchanged): bfp16 (default) 99.0% of spans equal, recall -0.20 / -0.22 point; q8x2 100% equal; q8 99.2% equal, -0.07 / 0 point | emulated (format-level), not device |
 | NPU backend (bfp16) on a Strix Halo NPU, frozen evaluation against the FP32 run | gate passes: no fixture span changed, recall -0.20 point (PII-Masking-300k) and -0.29 (SPY); 98.97% of spans equal to FP32 (gate 3's 99.9% is the FP32 port's gate and is not met by bfp16); device spans equal its CPU emulation's in 542 of 545 rows | measured |
-| NPU service, 8 concurrent requests; one 131,072-character request | 24/24 answers equal to sequential ones; 200 in 18.9 s; load 2.0 s; peak resident memory 8.3 GiB (gate 6's 4 GiB was set for the CPU backend: not met) | measured |
-| NPU tokens/s, busy host | 4,096 tokens: 2,018 to 2,151 (CPU 8 threads in the same job: 1,477 to 1,688); 512: 1,323 to 1,478 (CPU 1,403 to 1,597) | measured |
+| NPU service, 8 concurrent requests; one 131,072-character request | 0.2.0: 24/24 answers equal to sequential ones; 200 in 12.7 s; load 2.5 s; peak resident 3.48 GiB (gate 6, 4 GiB: passes). 0.1.0: 18.9 s, 8.3 GiB (failed gate 6) | measured |
+| NPU spans, 0.2.0 against the 0.1.0 device run | equal in 545 of 545 rows of the frozen evaluation | measured |
+| NPU speed, 0.1.0 and 0.2.0 interleaved in one job (quiet host) | 300 tokens: 203.5 to 118.5 ms; 512: 240.5 to 158.0 ms; 4,096: 1,447.5 to 917.5 ms; 128: 93.5 to 97.5 ms | measured |
 
-Nothing was run on a GPU. The NPU rows ran on one Strix Halo NPU; a second
-concurrent NPU user, a long soak and GPU and NPU work at once were not run.
+Nothing was run on a GPU. The NPU rows ran on one Strix Halo NPU. A second
+NPU extension serving at the same time was measured (docs/PERF.md section 6:
+both run, the NPU is time-shared while both are busy, an idle neighbour costs
+nothing); a long soak and GPU and NPU work at once were not run.
+
+## What 0.2.0 changes (measured on the device, 2026-12-13)
+
+0.1.0 profiling (docs/PERF.md) showed that a BfpGemm tile costs the same
+whether it holds 9 useful rows or 512, and that at 4,096 tokens about three
+quarters of the window is host code. 0.2.0 changes both, without changing
+the number format (bfp16 weights, bf16 accumulation):
+
+- **Packed experts.** Several experts share one BfpGemm matrix: a pack of
+  `k_slots x o_slots` experts, expert `m = o_slot * k_slots + k_slot`
+  occupying inputs `[k_slot*640, +640)` and outputs `[o_slot*n, +n)`. The
+  default geometry is 3 x 4 x 8 (K slots x gate/up output slots x down output
+  slots): gate/up packs of 5,120 x 1,920, 11 per layer, down packs 6 per
+  layer, one call per active pack. A token's row is zero except for its
+  expert's K slot, so the product equals the unpacked one bit for bit
+  (cpu-tested: 0 of 30,720 outputs differ for every member position;
+  logits, log-probabilities and spans of the 23 reference cases are
+  bit-identical to the 0.1.0 layout, 1x1x1, in bfp16 and fp32). On the
+  device, 3x4x8 and 1x1x1 give bit-equal logits in 21 of 21 cases and the
+  same spans in all 545 rows of the frozen evaluation (measured).
+- **One BfpGemm instance** instead of two: arena 1,632,632,832 B, no
+  instance switch inside a window, 780 MiB less staging, two hardware
+  contexts instead of up to four (computed).
+- **Epilogue reads.** Outputs come through `BfpGemm::Call::epilogue`, so only
+  the row's own output slot is converted.
+- **Host workspace.** Every per-window and per-layer buffer is a grow-only
+  member; each layer's expert tables are released right after its upload
+  (`ReleaseMappedPages`). Emulated host stages at 4,096 tokens (cpu-tested,
+  shared host, ratios only): expert_gather 356 to 8.6 ms, weighted_sum 193 to
+  14 ms, attention 842 to 570 ms.
+- **Fast host kernels exist and are off.** `host_kernels = fast` (a fixed
+  polynomial exp for the softmax and the SwiGLU sigmoid) gave no measurable
+  host gain on this CPU, so the provider keeps the reference kernels
+  (docs/QUALITY.md section 9).
+- The provider still has no new manifest option and does not batch requests.
+
+Host options of the NPU backend (`NpuBackendOptions`, set by the tools, not
+by the manifest; the provider uses the defaults):
+
+| Option (tool flag) | Default | Meaning |
+| --- | --- | --- |
+| `pack` (`--pack KxGxD`) | 3x4x8 | Pack geometry; `1x1x1` is the 0.1.0 layout (two instances); Q8 formats accept only `1x1x1`. |
+| `epilogue` (`--no-epilogue` turns it off) | on | Read only the row's output slot; off uses the full `y` path and slices. |
+| `host_kernels` (`--host-kernels reference\|fast`) | reference | `fast` replaces `std::exp` in attention and SwiGLU; moves low-order bits. |
+| `small_band_max_tokens` (`--small-band-max-tokens N`) | 0 (off) | For windows of at most N tokens, cut every call into pieces of at most 128 rows so BfpGemm stays on its 128-row program. |
+| `release_tables` | on | Release each layer's mapped expert tables right after its upload. |
+
+Measuring and running the device steps: [docs/RECIPES.md](docs/RECIPES.md);
+profile, targets and results tables: [docs/PERF.md](docs/PERF.md).
+
+Measured on the device; 0.1.0 and 0.2.0 interleaved in one job on a quiet
+host for the window times, the installed module through `gufo serve decision`
+for the rest (kit jobs in docs/PERF.md and `docs/evidence/npu-perf/`):
+
+| Figure | 0.1.0 | 0.2.0 |
+| --- | --- | --- |
+| 128-token window | 93.5 ms | 97.5 ms (no gain: every pack is active) |
+| 300-token window | 203.5 ms | **118.5 ms** (1.72x) |
+| 512-token window | 240.5 ms | 158.0 ms (1.52x) |
+| 4,096-token window | 1,447.5 ms (2,830 tokens/s) | 917.5 ms (4,464 tokens/s) |
+| Served 300-token request, p50 / p95 | not measured | 125 / 129 ms |
+| Resident memory, serving / peak | about 8 GiB / 8.30 GiB | 3.08 / 3.48 GiB |
+| Host CPU per 1,000 tokens (served) | not measured | 1.2 to 1.5 CPU-seconds |
+| Frozen evaluation on the device | gate passes | gate passes; spans equal to 0.1.0 in 545 of 545 rows |
+| Second NPU extension serving beside it | not run | both run; time-shared while both are busy (300-token requests 8.0/s alone, 4.4/s together) |
+
+The window and served figures were measured on 2026-12-13, Strix Halo NPU,
+Linux 7.4.0-rc6, Gufo 0.41.0. q8 and q8x2 were measured too and are slower
+than bfp16 at every size (docs/PERF.md section 5), so bfp16 stays the format.
 
 ## Use
 
-The repository is private for now, so installing by URL fails: install from
-a local clone instead (`gufo extension install /path/to/privacy-filter-gufo-extension`).
+The Rust tokenizer bridge builds offline: prepare its locked crates once
+(`cargo fetch --locked`, see `THIRD_PARTY_NOTICES.md`) before installing.
 
 ```sh
-gufo extension install https://github.com/mecattaf/privacy-filter-gufo-extension
+gufo extension install https://github.com/mecattaf/privacy-filter-gufo-extension@v0.2.0
 gufo decide --model /path/to/privacy-filter --request request.json
 gufo serve decision --model /path/to/privacy-filter      # POST /v1/systemone
 ```

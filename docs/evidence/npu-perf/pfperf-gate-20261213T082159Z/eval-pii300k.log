@@ -1,0 +1,3 @@
+loaded npu/bfp16 in 1.92 s
+300 rows, 33705 tokens, 24.76 s in Predict (1361 tokens/s)
+{"kind": "extension", "backend": "npu", "number_format": "bfp16", "set": "pii300k", "threads": 8, "window": 4096, "seconds": 27.5, "argv": ["/work/gpu-kit/out/pfperf-gate-20261213T082159Z/eval-binary.sh", "--model", "/models/openai-privacy-filter", "--cases", "/work/data/privacy-filter/cases/pii300k.jsonl", "--out", "/work/data/privacy-filter/npu-perf/run-perf/pii300k.00000.jsonl", "--log-probs", "/work/data/privacy-filter/npu-perf/run-perf/pii300k.00000.f32", "--backend", "npu", "--number-format", "bfp16", "--threads", "8", "--window", "4096", "--router-stats", "/work/data/privacy-filter/npu-perf/run-perf/pii300k.00000.router.json"], "host": "build-host"}

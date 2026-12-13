@@ -1,0 +1,8 @@
+loaded in 6.22 s
+run 0: 300 tokens in 0.257 s (1166 tokens/s)
+run 1: 300 tokens in 0.237 s (1264 tokens/s)
+run 2: 300 tokens in 0.241 s (1245 tokens/s)
+run 3: 300 tokens in 0.241 s (1242 tokens/s)
+run 4: 300 tokens in 0.233 s (1287 tokens/s)
+run 5: 300 tokens in 0.231 s (1301 tokens/s)
+{"tokens":300,"backend":"npu-q8","window":4096,"threads":8,"load_seconds":6.223063962,"seconds":[0.257295848,0.237411524,0.240980499,0.241494296,0.233074144,0.23061689],"checksum":"53a3f3e939fdcd60","pack":"1x1x1","epilogue":true,"host_kernels":"reference","small_band_max_tokens":0}

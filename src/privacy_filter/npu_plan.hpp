@@ -12,7 +12,9 @@
 #include <cstdint>
 #include <filesystem>
 #include <gufo/ext/json.hpp>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "npu_formats.hpp"
@@ -52,6 +54,60 @@ struct MatrixShape {
 // the 128 experts' gate/up (stacked, 2I x H) and the 128 experts' down.
 std::vector<MatrixShape> LayerMatrices(const ModelShapes& shapes);
 
+// ------------------------------------------------------------- packs
+
+// Packed expert matrices (docs/NPU-PLAN.md, "packed layout"). A BfpGemm tile
+// costs the same whether it holds a few useful rows or a full band, and
+// whether its inputs and outputs are weights or padding, so several experts
+// share one matrix: a pack holds k_slots x o_slots experts of one shape.
+// Member m = o_slot * k_slots + k_slot occupies inputs [k_slot * k, +k) and
+// outputs [o_slot * n, +n) (n x k: the expert's own shape); BF16 bit
+// patterns are copied, members past the last expert are zero. Experts go to
+// packs in order: pack p holds experts [p * members, (p + 1) * members). A
+// (token, expert) pair is one row of its pack's call, zero except for its k
+// inputs in the expert's K slot; only the expert's output slot is read.
+// k_slots is shared by the gate/up packs and the down packs. {1, 1, 1} is
+// the layout of 0.1.0: one matrix per expert.
+struct PackGeometry {
+  int k_slots = 1;
+  int o_slots_gate_up = 1;
+  int o_slots_down = 1;
+  bool operator==(const PackGeometry&) const = default;
+  [[nodiscard]] bool plain() const { return *this == PackGeometry{}; }
+  [[nodiscard]] int gate_up_members() const { return k_slots * o_slots_gate_up; }
+  [[nodiscard]] int down_members() const { return k_slots * o_slots_down; }
+};
+// The compiled default: gate/up packs of 12 experts (5,120 x 1,920), down
+// packs of 24 (5,120 x 1,920), 11 + 6 packs per layer, one BfpGemm arena of
+// 1,632,632,832 bytes for all 8 layers with q/k/v and o.
+inline constexpr PackGeometry kDefaultPackGeometry{3, 4, 8};
+// GemmCall::member is one byte per row.
+inline constexpr int kMaxPackMembers = 255;
+// Throws std::invalid_argument unless every slot count is at least 1 and a
+// pack has at most kMaxPackMembers members.
+void CheckPackGeometry(const PackGeometry& geometry);
+// "KxGxD", e.g. "3x4x8" (K slots, gate/up output slots, down output slots);
+// nullopt when malformed or out of range.
+std::optional<PackGeometry> ParsePackGeometry(std::string_view text);
+std::string PackGeometryName(const PackGeometry& geometry);
+
+// Arena bytes of one BfpGemm pack of k_slots x o_slots members of `member`'s
+// shape: BfpArenaBytes(o_slots * n, k_slots * k).
+std::uint64_t PackArenaBytes(const MatrixShape& member, int k_slots, int o_slots);
+
+// The expert packs of one layer.
+struct LayerPacks {
+  MatrixShape gate_up_member, down_member;  // one expert's matrices
+  MatrixShape gate_up, down;                // one pack matrix
+  int gate_up_members = 1, down_members = 1;
+  int gate_up_packs = 0, down_packs = 0;    // per layer
+};
+LayerPacks PacksOf(const ModelShapes& shapes, const PackGeometry& geometry);
+// LayerMatrices with the experts packed: q/k/v, o, the gate/up packs, then
+// the down packs (upload order). {1, 1, 1} gives LayerMatrices(shapes).
+std::vector<MatrixShape> LayerMatrices(const ModelShapes& shapes,
+                                       const PackGeometry& geometry);
+
 // --------------------------------------------------------- arenas
 
 // Programs: BfpGemm (bfpgemm / bfpgemm_s) and Q8Gemm (q8gemm).
@@ -87,6 +143,8 @@ std::uint64_t IdealBytes(Format format, int n, int k);
 struct ArenaPlan {
   Format format = Format::kBfp16;
   Program program = Program::kBfp;
+  PackGeometry pack;               // the expert layout
+  int gate_up_packs = 0, down_packs = 0;  // matrices per layer
   std::uint64_t expert_bytes = 0;  // all layers, as laid out
   std::uint64_t dense_bytes = 0;   // q/k/v and o, all layers
   std::uint64_t ideal_expert_bytes = 0;
@@ -103,7 +161,11 @@ struct ArenaPlan {
   [[nodiscard]] std::uint64_t total_bytes() const { return expert_bytes + dense_bytes; }
   [[nodiscard]] bool fits_one_arena() const { return arena_layers.size() == 1; }
 };
-ArenaPlan PlanArena(const ModelShapes& shapes, Format format);
+// Whole layers per instance, as few instances as the program's arena limit
+// allows (BfpGemm: 2 GiB), balanced. Packed geometries need BfpGemm (bfp16):
+// Q8 formats throw std::invalid_argument for any geometry but {1, 1, 1}.
+ArenaPlan PlanArena(const ModelShapes& shapes, Format format,
+                    const PackGeometry& geometry = {});
 gufo::json::Value ToJson(const ArenaPlan& plan);
 
 // ------------------------------------------------------- dispatches
@@ -124,6 +186,7 @@ struct RunPlan {
   std::uint64_t tiles = 0;         // BfpGemm: band x 1024-output tiles
   std::uint64_t computed_rows = 0; // rows the program computes (band or 8-row padding)
   std::uint64_t useful_rows = 0;   // rows asked for
+  std::uint64_t bands = 0;         // BfpGemm: row bands staged
   int max_calls_per_dispatch = 0;
   int band = 0;                    // BfpGemm: 512 (bfpgemm) or 128 (bfpgemm_s)
 };
@@ -151,12 +214,22 @@ private:
 // Runs and dispatches of one forward window: per layer q/k/v, o, then the
 // experts. Grouped: one Run with every active expert's gate/up call, one
 // with every down call (rows sorted by expert). Naive: one Run per expert
-// product. rows_per_expert is [layer][expert].
+// product. rows_per_expert is [layer][expert]. With a packed geometry the
+// expert calls are one per active pack (its experts' rows together), and
+// naive is one Run per pack product. max_call_rows > 0 cuts every call
+// into pieces of at most that many rows (the backend's
+// small_band_max_tokens: calls of at most 128 rows keep BfpGemm on its
+// 128-row program).
+struct ForwardPlanOptions {
+  PackGeometry pack;
+  int max_call_rows = 0;
+};
 struct ForwardPlan {
   int runs = 0;
   int dispatches = 0;
   int jobs = 0;
   std::uint64_t tiles = 0;
+  std::uint64_t bands = 0;
   std::uint64_t computed_rows = 0;
   std::uint64_t useful_rows = 0;
   int calls = 0;
@@ -168,7 +241,8 @@ struct ForwardPlan {
 ForwardPlan PlanForward(const ModelShapes& shapes, Format format,
                         Program program, std::size_t tokens,
                         const std::vector<std::vector<std::uint32_t>>& rows_per_expert,
-                        bool grouped, BfpModeTracker* tracker);
+                        bool grouped, BfpModeTracker* tracker,
+                        const ForwardPlanOptions& options = {});
 gufo::json::Value ToJson(const ForwardPlan& plan);
 
 // BfpGemm (bfp_gemm.cpp Plan, v0.41.0) batches consecutive calls whose

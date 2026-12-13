@@ -4,7 +4,9 @@
 // precision implementations of the same formulas.
 #include <algorithm>
 #include <atomic>
+#include <bit>
 #include <cstring>
+#include <limits>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -341,6 +343,97 @@ void TestSpans() {
   Check(kept == want, "discard overlapping spans per label");
 }
 
+// ExpFast: relative error against exp in double over 2^24 points spread
+// evenly over [-87.33, 88.72]; the edges; one call per value equal to the
+// vector call (the same bits whatever the position in the vector); and the
+// fast attention and SwiGLU kernels against the reference ones, with equal
+// results for any thread count.
+void TestExpFast() {
+  constexpr double kLow = -87.33654, kHigh = 88.72283;
+  constexpr std::size_t kPoints = std::size_t{1} << 24;
+  std::vector<float> x(kPoints), y(kPoints);
+  for (std::size_t i = 0; i < kPoints; ++i)
+    x[i] = static_cast<float>(kLow + (kHigh - kLow) * (static_cast<double>(i) + 0.5) /
+                                        static_cast<double>(kPoints));
+  k::ExpFast(x.data(), y.data(), kPoints);
+  double worst = 0.0, worst_at = 0.0;
+  for (std::size_t i = 0; i < kPoints; ++i) {
+    const double want = std::exp(static_cast<double>(x[i]));
+    const double e = std::fabs(static_cast<double>(y[i]) - want) / want;
+    if (e > worst) {
+      worst = e;
+      worst_at = x[i];
+    }
+  }
+  std::printf("ExpFast max relative error %.3g (at x = %.6g) over %zu points\n", worst,
+              worst_at, kPoints);
+  Check(worst < 2.5e-7, "ExpFast: relative error below 2.5e-7 on [-87.33, 88.72]");
+  bool same = true;
+  for (std::size_t i = 0; i < kPoints; i += 4099)
+    same = same && std::bit_cast<std::uint32_t>(k::ExpFast(x[i])) ==
+                       std::bit_cast<std::uint32_t>(y[i]);
+  // An odd length at an odd offset (vector body and scalar tail).
+  std::vector<float> part(1001);
+  k::ExpFast(x.data() + 3, part.data(), part.size());
+  for (std::size_t i = 0; i < part.size(); ++i)
+    same = same && std::bit_cast<std::uint32_t>(part[i]) == std::bit_cast<std::uint32_t>(y[i + 3]);
+  Check(same, "ExpFast: one value at a time equals the vector call bit for bit");
+  Check(k::ExpFast(0.0f) == 1.0f, "ExpFast(0) = 1");
+  Check(k::ExpFast(-100.0f) == 0.0f && k::ExpFast(-std::numeric_limits<float>::infinity()) == 0.0f,
+        "ExpFast below the normal range is 0");
+  Check(std::isinf(k::ExpFast(89.0f)) && std::isinf(k::ExpFast(1e30f)),
+        "ExpFast above the float range is +inf");
+  Check(std::isnan(k::ExpFast(std::numeric_limits<float>::quiet_NaN())), "ExpFast keeps NaN");
+  Check(std::isfinite(k::ExpFast(static_cast<float>(kHigh))) &&
+            k::ExpFast(static_cast<float>(kLow)) > 0.0f,
+        "ExpFast at the range edges");
+
+  // Attention: fast against reference, and fast on 1 and 4 threads.
+  const std::size_t T = 300, heads = 6, kv = 2, d = 16, left = 128, right = 128;
+  std::mt19937 rng(5);
+  std::normal_distribution<float> normal(0.0f, 1.0f);
+  std::vector<float> q(T * heads * d), kk(T * kv * d), v(T * kv * d), sinks(heads);
+  for (auto& a : q) a = normal(rng) * 2.0f;
+  for (auto& a : kk) a = normal(rng) * 2.0f;
+  for (auto& a : v) a = normal(rng);
+  for (auto& a : sinks) a = normal(rng) * 2.0f;
+  std::vector<float> ref(q.size()), fast1(q.size()), fast4(q.size());
+  k::BandedSinkAttention(q.data(), kk.data(), v.data(), sinks.data(), T, heads, kv, d, left,
+                         right, 0, T, ref.data());
+  k::BandedSinkAttentionFast(q.data(), kk.data(), v.data(), sinks.data(), T, heads, kv, d,
+                             left, right, 0, T, fast1.data());
+  pf::ThreadPool pool(4);
+  pool.For(T, 7, [&](std::size_t a, std::size_t b) {
+    k::BandedSinkAttentionFast(q.data(), kk.data(), v.data(), sinks.data(), T, heads, kv, d,
+                               left, right, a, b - a, fast4.data());
+  });
+  double att = 0.0;
+  for (std::size_t i = 0; i < ref.size(); ++i)
+    att = std::max(att, static_cast<double>(std::fabs(ref[i] - fast1[i])));
+  std::printf("fast attention max abs difference to reference %.3g\n", att);
+  Check(att < 1e-5, "fast attention within 1e-5 of the reference");
+  Check(std::memcmp(fast1.data(), fast4.data(), fast1.size() * sizeof(float)) == 0,
+        "fast attention: same bits on 1 and 4 threads");
+
+  // SwiGLU: fast against reference over gates from -60 to 10.
+  const std::size_t width = 640, rows = 4;
+  std::vector<float> h(rows * 2 * width), sr(rows * width), sf(rows * width);
+  for (std::size_t r = 0; r < rows; ++r)
+    for (std::size_t j = 0; j < width; ++j) {
+      h[r * 2 * width + j] = -60.0f + 70.0f * static_cast<float>(j + r * 7) /
+                                          static_cast<float>(width + 28);
+      h[r * 2 * width + width + j] = normal(rng) * 4.0f;
+    }
+  k::ClampedSwiglu(h.data(), rows, width, 1.702f, 7.0f, sr.data());
+  k::ClampedSwigluFast(h.data(), rows, width, 1.702f, 7.0f, sf.data());
+  double sw = 0.0;
+  for (std::size_t i = 0; i < sr.size(); ++i)
+    sw = std::max(sw, std::fabs(static_cast<double>(sr[i]) - sf[i]) /
+                          std::max(1e-30, std::fabs(static_cast<double>(sr[i]))));
+  std::printf("fast swiglu max relative difference to reference %.3g\n", sw);
+  Check(sw < 1e-6, "fast swiglu within 1e-6 relative of the reference");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -357,6 +450,7 @@ int main(int argc, char** argv) {
     TestSmallOps();
     TestThreadPool();
     TestSpans();
+    TestExpFast();
   } catch (const std::exception& e) {
     std::fprintf(stderr, "unexpected exception: %s\n", e.what());
     return 1;

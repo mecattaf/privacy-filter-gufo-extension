@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "privacy_filter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api_version": ">= 0.3.76",
   "entry": "privacy_filter_register",
   "registration_target": "gufo_privacy_filter",
@@ -137,6 +137,13 @@
       "role": "test"
     },
     "privacy_filter_eval": {
+      "requires": [
+        "linux",
+        "testing"
+      ],
+      "role": "test"
+    },
+    "privacy_filter_npu_microbench": {
       "requires": [
         "linux",
         "testing"

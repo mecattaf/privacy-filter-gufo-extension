@@ -63,6 +63,16 @@ void BandedSinkAttention(const float* q, const float* k, const float* v,
                          std::size_t right, std::size_t first,
                          std::size_t count, float* out);
 
+// BandedSinkAttention with every exp of the softmax computed by ExpFast:
+// the same arithmetic otherwise, in the same order (the NPU backend's
+// host_kernels = fast; the CPU backend never uses it).
+void BandedSinkAttentionFast(const float* q, const float* k, const float* v,
+                             const float* sinks, std::size_t tokens,
+                             std::size_t heads, std::size_t kv_heads,
+                             std::size_t head_dim, std::size_t left,
+                             std::size_t right, std::size_t first,
+                             std::size_t count, float* out);
+
 // opf MLPBlock.forward routing (model.py:743-751): top-k of the router logits
 // (largest first; ties keep the lower expert index) and softmax over them.
 void TopKSoftmax(const float* logits, std::size_t experts, std::size_t top_k,
@@ -72,6 +82,24 @@ void TopKSoftmax(const float* logits, std::size_t experts, std::size_t top_k,
 // h[n:], clamp, gate * sigmoid(alpha * gate) * (linear + 1).
 void ClampedSwiglu(const float* h, std::size_t rows, std::size_t width,
                    float alpha, float limit, float* out);
+// ClampedSwiglu with the sigmoid's exp computed by ExpFast.
+void ClampedSwigluFast(const float* h, std::size_t rows, std::size_t width,
+                       float alpha, float limit, float* out);
+
+// exp(x) for n values (y may equal x), from a fixed polynomial: x = n ln2 + r
+// with n = round(x / ln2) (Cody-Waite split of ln2), exp(r) by the degree-7
+// minimax polynomial of Cephes expf (S. L. Moshier), times 2^n built from
+// the exponent bits. Only IEEE single-precision additions, multiplications
+// and bit operations, in a fixed order, compiled without contraction
+// (-ffp-contract=off): the same result on every x86-64 clone, scalar or
+// vector, and on any thread count. Maximum relative error against exp in
+// double precision: 8.1e-8 (under one float ulp) over 2^24 values evenly
+// spread on [-87.33, 88.72], measured by privacy_filter.unit, which holds
+// it below 2.5e-7. Outside
+// that range: 0 below -87.33654 (where exp(x) < 1.2e-38, the smallest
+// normal float), +inf above 88.72283; NaN stays NaN.
+void ExpFast(const float* x, float* y, std::size_t n);
+float ExpFast(float x);
 
 // log_softmax over each row of [rows, width] (runtime.py predict_text).
 void LogSoftmax(const float* x, std::size_t rows, std::size_t width,

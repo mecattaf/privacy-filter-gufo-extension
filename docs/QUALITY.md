@@ -1,8 +1,9 @@
 # Quality
 
-What was measured for privacy_filter 0.1.0 (CPU backend, and the NPU
-backend's number formats emulated on the CPU), against what, and what was
-not. The protocol is [EVALUATION.md](EVALUATION.md); the run log
+What was measured for privacy_filter 0.1.0 (CPU backend, the NPU backend's
+number formats emulated on the CPU, and the NPU backend on the device), and
+what 0.2.0 changed and how it measured on the device (section 9),
+against what, and what was not. The protocol is [EVALUATION.md](EVALUATION.md); the run log
 with evidence labels is [STATUS.md](STATUS.md). Retained summaries are in
 [evidence/frozen-eval/](evidence/frozen-eval/); per-row outputs and
 log-probabilities stayed on the evaluation machine (they contain dataset
@@ -300,6 +301,8 @@ error moves near-tied experts.
 
 ## 7. What was not verified
 
+(Written for 0.1.0; 0.2.0's list is section 9.)
+
 - No GPU run of any kind. The NPU backend ran on one device (section 8);
   not run there: a second process using the NPU at the same time, the
   32,768-token bench, a long soak of the server, GPU and NPU work at once,
@@ -394,3 +397,79 @@ Gufo 0.41.0's Q8Gemm keeps one NPU instruction buffer per distinct call
 list without eviction, and grouped expert calls differ in almost every
 window. It ran at 281 to 777 tokens/s. The provider therefore serves bfp16
 only; the Q8 formats remain in the tools for evaluation.
+
+## 9. 0.2.0: what changed and how it measured on the device
+
+0.2.0 changes the expert layout (packs, one BfpGemm instance), the host
+buffers and the memory release, not the number format: weights stay bfp16
+with bf16 accumulation, and the CPU FP32 backend stays the parity reference.
+The 0.2.0 column was measured on the device on 2026-12-13 (Strix Halo NPU,
+Linux 7.4.0-rc6, `amdxdna`, firmware 1.1.2.65, Gufo 0.41.0) with the release
+configuration (pack 3x4x8, 8 threads, epilogue, reference host kernels), each
+row with its kit job (`evidence/npu-perf/`). The gate ran twice, on build
+f8b2938 (`pfperf-gate-20261213T082159Z`) and on the release build 1ea3566
+(`pfperf-gate-20261213T084441Z`), with identical results.
+
+| Check | 0.1.0 (section 8, measured) | 0.2.0 (measured) |
+| --- | --- | --- |
+| Number-format gate on the device (no fixture span change, recall at most 0.5 point below FP32 on PII-Masking-300k and SPY) | passes: -0.20 and -0.29 point, fixtures unchanged | **passes: -0.20 and -0.29 point, fixtures unchanged**, 98.97% of spans equal to FP32 |
+| Device spans against the emulation `npu-eval/emu-bfp16`, row by row | equal in 542 of 545 rows | equal in 542 of 545 rows (the same three rows: `spy-legal-2603`, `spy-legal-3314`, `adv-over-4096-mixed`) |
+| Device spans of 0.2.0 against the 0.1.0 device run, row by row | - | **equal in 545 of 545 rows; Viterbi labels equal in every row. No row moved.** |
+| Device test `privacy_filter.npu_device`: device against emulation | layer 0 equal, logits within 9.5e-6, argmax 2 of 7,529, fixtures 5/5 | the same figures with pack 3x4x8 |
+| Packed product against the member product | - | cpu-tested: 0 of 30,720 outputs differ; **device: pack 3x4x8 against 1x1x1, layer 0 and logits bit-equal in 21 of 21 cases** |
+| Epilogue reads against the plain `y` path, on the device | - | layer 0 and logits bit-equal in 21 of 21 cases |
+| Logits checksum at 300 tokens on the device, five geometries | `796e28107406b13c` (0.1.0 path) | `796e28107406b13c` for 1x1x1, 3x1x1, 3x2x4, 3x4x8 and 6x4x8 |
+| Emulated logits, log-probabilities and spans of the 23 reference cases, pack 3x4x8 against 1x1x1, 6x4x8, 3x2x4 | - | cpu-tested: bit-identical, bfp16 and fp32 (the emulation computes each row against its own member, so the baseline `npu-eval/emu-bfp16` stays valid) |
+| Emulated bfp16 300-token checksum | `45c8eff4f67cdf76` | cpu-tested: `45c8eff4f67cdf76` (unchanged) |
+| Service (gate 6: 8 concurrent requests, 131,072-character request, peak resident at most 4 GiB) | 24/24 equal to sequential; 200 in 18.9 s; peak resident 8.30 GiB: **fails** | 24/24 equal to sequential; 200 in 12.7 s; peak resident 3.48 GiB: **passes** (`pfperf-serve-20261213T085032Z`) |
+| Window time, 128 / 300 / 512 / 4,096 tokens, same job as the 0.1.0 path | 93.5 / 203.5 / 240.5 / 1,447.5 ms | 97.5 / 118.5 / 158.0 / 917.5 ms (`pfperf-ab-20261213T081222Z`, PERF.md section 4.1) |
+| Tokens per second, 4,096 tokens | 2,018 to 2,151 (busy host); 2,830 in the A/B job | 4,464 |
+
+Nothing moved, so there is no list of moved rows. The three rows where the
+device differs from its CPU emulation are the same as in 0.1.0 (two SPY rows
+lose 3 URL spans; one adversarial row of more than 4,096 tokens differs in 3
+spans each way); section 8 explains them.
+
+### Fast host kernels: decision (cpu-tested, 2026-12-13)
+
+`host_kernels = fast` replaces `std::exp` in the attention softmax and the
+SwiGLU sigmoid with a fixed-polynomial vector `exp` (`ExpFast`, max relative
+error 8.1e-8 over 2^24 values; fast attention within 2.4e-7, fast SwiGLU
+within 2.2e-7 relative). It moves low-order bits, so it is on by default only
+if both parts of this rule hold: (1) the emulated bfp16 frozen evaluation with
+fast kernels passes the number-format gate (recall drop at most 0.5 point on
+PII-Masking-300k and SPY, no span change on the 5 fixtures) and (2) the
+emulated 4,096-token host stages are at least 15% faster. Three rounds
+of interleaved runs, emulated Gemm on the CPU, 8 threads, 5 repeats per run,
+median of the 12 steady runs (a shared host, load average 8 to 16; the Gemm
+stages are emulation time and not counted):
+
+| Window | Host stages, reference | Host stages, fast | Faster with fast | Attention, ref / fast | SwiGLU, ref / fast |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 4,096 tokens | 689.1 ms | 711.4 ms | **-3.2%** (slower) | 551.1 / 553.2 ms | 58.8 / 76.0 ms |
+| 300 tokens | 58.1 ms | 51.7 ms | 11.0% | 44.5 / 38.0 ms | 5.8 / 6.2 ms |
+
+Part (2) fails at 4,096 tokens (needs 15%, measures -3.2%), so the rule
+cannot hold and **the default stays `reference`; fast kernels are off in
+0.2.0** and the baseline `npu-eval/emu-bfp16` stays valid. The emulated
+frozen evaluation with fast kernels was therefore not run (its outcome could
+not change the decision), no `emu-bfp16-fast` baseline was stored and no rows
+are listed as moved. What was measured of the fast kernels (STATUS.md,
+"0.2.0"): against the reference kernels on the 23 reference cases, max
+absolute logit difference 2.45, argmax equal on 7,529 of 7,529 tokens, 22 of
+23 cases keep their spans, the 5 fixtures keep theirs. A likely reason for the
+missing gain (not verified): the compiler already vectorises `std::exp` in
+the reference kernels through glibc's vector math library, and the fast SwiGLU
+makes three passes over the row. The sweep step may pick `fast` only with
+`PFPERF_FAST_OK=yes` (RECIPES.md); that would need the emulated evaluation
+of this rule first. Raw runs: `evidence/perf-integrate/`.
+
+### What was not verified in 0.2.0
+
+- GPU work of any kind, and GPU and NPU work at once (prepared, not run: the
+  owner decides; ROCm/TheRock issue 8709).
+- A long soak (the longest served run was 60 s at concurrency 4).
+- The emulated frozen evaluation with fast kernels (not needed: the rule fails
+  on speed).
+- Window sizes above 4,096 tokens other than the adversarial set's long rows
+  (no 32,768-token bench).

@@ -1,0 +1,11 @@
+pin: mlockall rc=0 errno=0 bytes=2798989498 seconds=0.1  waited=1s
+choice: pack=3x4x8 threads=8 epilogue=1 small_band=0 host_kernels=reference
+npu-device rc=0 seconds=17
+eval-fixtures rc=0 seconds=4
+eval-spy rc=0 seconds=36
+eval-pii300k rc=0 seconds=27
+eval-adversarial rc=0 seconds=40
+formats rc=0 seconds=3
+compare-0.1.0 rc=0 seconds=0
+compare-emulation rc=1 seconds=1
+total seconds=129 kernel_lines=0

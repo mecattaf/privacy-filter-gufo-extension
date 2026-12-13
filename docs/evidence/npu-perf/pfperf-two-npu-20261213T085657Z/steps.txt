@@ -1,0 +1,17 @@
+head=perf 1ea3566 (per-layer table release)
+source /work/pfperf (git archive of 1ea3566)
+build /work/pfperf.build, rebuilt at 1ea3566
+modules /work/pfperf.modules/{home,store}, reinstalled at 1ea3566
+payloads: 67fd7df (pin, ab)
+pin: mlockall rc=0 errno=0 bytes=3993248178 seconds=0.1  waited=1s
+guard server: ready 1
+guard-A rc=0 seconds=62
+guard stopped after phase A; neighbour-free privacy next
+privacy server: ready 3
+privacy-B rc=0 seconds=60
+guard server: ready 1
+privacy-C-privacy rc=0 seconds=60
+guard-C-guard rc=0 seconds=73
+privacy-D-idle-neighbour rc=0 seconds=60
+driver text in kernel-span.txt and in guard-serve.log / privacy-serve.log
+total seconds=263 kernel_lines=0

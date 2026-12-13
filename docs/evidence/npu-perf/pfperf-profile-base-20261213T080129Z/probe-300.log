@@ -1,0 +1,7 @@
+loaded in 1.98 s
+run 0: 300 tokens in 0.206 s (1455 tokens/s)
+run 1: 300 tokens in 0.197 s (1521 tokens/s)
+run 2: 300 tokens in 0.192 s (1565 tokens/s)
+run 3: 300 tokens in 0.194 s (1546 tokens/s)
+run 4: 300 tokens in 0.197 s (1524 tokens/s)
+{"tokens":300,"backend":"npu-bfp16","window":4096,"threads":8,"load_seconds":1.984200861,"seconds":[0.206251141,0.197289472,0.19166015,0.194031687,0.196906652],"checksum":"796e28107406b13c"}

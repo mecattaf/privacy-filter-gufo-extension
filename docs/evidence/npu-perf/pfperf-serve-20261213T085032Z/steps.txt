@@ -1,0 +1,19 @@
+pin: mlockall rc=0 errno=0 bytes=2798989498 seconds=0.1  waited=1s
+head=perf 1ea3566 (per-layer table release)
+source /work/pfperf (git archive of 1ea3566)
+build /work/pfperf.build, rebuilt at 1ea3566
+modules /work/pfperf.modules/{home,store}, reinstalled at 1ea3566
+payloads: 67fd7df (pin, ab)
+decide rc=0 seconds=3
+serve-smoke rc=0 seconds=6
+service-check rc=0 seconds=17
+serve ready: ready 3
+load-128-seq20 rc=0 seconds=2
+load-128-seq20 server_cpu_ticks=314 (100 ticks per second)
+load-512-seq20 rc=0 seconds=3
+load-512-seq20 server_cpu_ticks=1493 (100 ticks per second)
+load-300-seq50 rc=0 seconds=7
+load-300-seq50 server_cpu_ticks=2187 (100 ticks per second)
+load-300-c4-60s rc=0 seconds=60
+load-300-c4-60s server_cpu_ticks=21235 (100 ticks per second)
+total seconds=103 kernel_lines=0

@@ -5,6 +5,7 @@
 #include "cpu_kernels.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -114,13 +115,58 @@ PF_INLINE float Dot(const float* a, const float* b, std::size_t n) {
   return lanes[0];
 }
 
-PF_MULTIVERSION void AttentionRows(const float* q, const float* k,
-                                   const float* v, const float* sinks,
-                                   std::size_t tokens, std::size_t heads,
-                                   std::size_t kv_heads, std::size_t d,
-                                   std::size_t left, std::size_t right,
-                                   std::size_t first, std::size_t count,
-                                   float* out) {
+// ExpFast (cpu_kernels.hpp): Cephes expf's range reduction and polynomial
+// (S. L. Moshier, Cephes Math Library), with 2^n applied as two exact power
+// of two factors so that n = 128 and n = -126 stay representable.
+PF_INLINE float ExpFastBody(float x) {
+  constexpr float kHigh = 88.72283f, kLow = -87.33654f;
+  constexpr float kLog2e = 1.44269504088896341f;
+  constexpr float kLn2Hi = 0.693359375f;     // 9 significant bits: n * kLn2Hi exact
+  constexpr float kLn2Lo = -2.12194440e-4f;
+  constexpr float kShift = 12582912.0f;      // 1.5 * 2^23: rounds to an integer
+  const float xc = std::min(std::max(x, kLow), kHigh);
+  const float t = xc * kLog2e + kShift;
+  const float n = t - kShift;
+  const std::int32_t ni = std::bit_cast<std::int32_t>(t) - std::bit_cast<std::int32_t>(kShift);
+  const float r = (xc - n * kLn2Hi) - n * kLn2Lo;
+  float p = 1.9875691500e-4f;
+  p = p * r + 1.3981999507e-3f;
+  p = p * r + 8.3334519073e-3f;
+  p = p * r + 4.1665795894e-2f;
+  p = p * r + 1.6666665459e-1f;
+  p = p * r + 5.0000001201e-1f;
+  const float e = (p * (r * r) + r) + 1.0f;
+  const std::int32_t a = ni >> 1, b = ni - a;  // n in [-126, 128]: a, b in [-63, 64]
+  const float sa = std::bit_cast<float>(static_cast<std::uint32_t>(a + 127) << 23);
+  const float sb = std::bit_cast<float>(static_cast<std::uint32_t>(b + 127) << 23);
+  float y = (e * sa) * sb;
+  if (x < kLow)
+    y = 0.0f;
+  if (x > kHigh)
+    y = std::numeric_limits<float>::infinity();
+  if (x != x)
+    y = x;
+  return y;
+}
+
+PF_INLINE void ExpFastLoop(const float* x, float* y, std::size_t n) {
+  for (std::size_t i = 0; i < n; ++i)
+    y[i] = ExpFastBody(x[i]);
+}
+
+PF_MULTIVERSION void ExpFastClone(const float* x, float* y, std::size_t n) {
+  ExpFastLoop(x, y, n);
+}
+
+// The softmax exps of AttentionRows: std::exp (reference) or ExpFast, with
+// every other operation and the summation order unchanged.
+template<bool kFast>
+PF_INLINE void AttentionBody(const float* q, const float* k, const float* v,
+                             const float* sinks, std::size_t tokens,
+                             std::size_t heads, std::size_t kv_heads,
+                             std::size_t d, std::size_t left,
+                             std::size_t right, std::size_t first,
+                             std::size_t count, float* out) {
   const std::size_t group = heads / kv_heads;
   std::vector<float> weights(left + right + 1);
   for (std::size_t i = first; i < first + count; ++i) {
@@ -138,11 +184,20 @@ PF_MULTIVERSION void AttentionRows(const float* q, const float* k,
         m = std::max(m, s);
       }
       float sum = 0.0f;
-      for (std::size_t j = 0; j < span; ++j) {
-        weights[j] = std::exp(weights[j] - m);
-        sum += weights[j];
+      if constexpr (kFast) {
+        for (std::size_t j = 0; j < span; ++j)
+          weights[j] = weights[j] - m;
+        ExpFastLoop(weights.data(), weights.data(), span);
+        for (std::size_t j = 0; j < span; ++j)
+          sum += weights[j];
+        sum += ExpFastBody(sinks[h] - m);
+      } else {
+        for (std::size_t j = 0; j < span; ++j) {
+          weights[j] = std::exp(weights[j] - m);
+          sum += weights[j];
+        }
+        sum += std::exp(sinks[h] - m);
       }
-      sum += std::exp(sinks[h] - m);
       float* o = out + (i * heads + h) * d;
       for (std::size_t c = 0; c < d; ++c)
         o[c] = 0.0f;
@@ -152,6 +207,50 @@ PF_MULTIVERSION void AttentionRows(const float* q, const float* k,
         for (std::size_t c = 0; c < d; ++c)
           o[c] += p * vj[c];
       }
+    }
+  }
+}
+
+PF_MULTIVERSION void AttentionRows(const float* q, const float* k,
+                                   const float* v, const float* sinks,
+                                   std::size_t tokens, std::size_t heads,
+                                   std::size_t kv_heads, std::size_t d,
+                                   std::size_t left, std::size_t right,
+                                   std::size_t first, std::size_t count,
+                                   float* out) {
+  AttentionBody<false>(q, k, v, sinks, tokens, heads, kv_heads, d, left, right,
+                       first, count, out);
+}
+
+PF_MULTIVERSION void AttentionRowsFast(const float* q, const float* k,
+                                       const float* v, const float* sinks,
+                                       std::size_t tokens, std::size_t heads,
+                                       std::size_t kv_heads, std::size_t d,
+                                       std::size_t left, std::size_t right,
+                                       std::size_t first, std::size_t count,
+                                       float* out) {
+  AttentionBody<true>(q, k, v, sinks, tokens, heads, kv_heads, d, left, right,
+                      first, count, out);
+}
+
+PF_MULTIVERSION void SwigluFastRows(const float* h, std::size_t rows,
+                                    std::size_t width, float alpha, float limit,
+                                    float* out) {
+  for (std::size_t r = 0; r < rows; ++r) {
+    const float* gate = h + r * 2 * width;
+    const float* linear = gate + width;
+    float* o = out + r * width;
+    // ClampedSwiglu's operations; the exp argument goes through o.
+    for (std::size_t j = 0; j < width; ++j) {
+      const float g = std::min(gate[j], limit);
+      o[j] = -(alpha * g);
+    }
+    ExpFastLoop(o, o, width);
+    for (std::size_t j = 0; j < width; ++j) {
+      const float g = std::min(gate[j], limit);
+      const float l = std::min(std::max(linear[j], -limit), limit);
+      const float sigmoid = 1.0f / (1.0f + o[j]);
+      o[j] = (g * sigmoid) * (l + 1.0f);
     }
   }
 }
@@ -278,6 +377,28 @@ void BandedSinkAttention(const float* q, const float* k, const float* v,
                 first, count, out);
 }
 
+void BandedSinkAttentionFast(const float* q, const float* k, const float* v,
+                             const float* sinks, std::size_t tokens,
+                             std::size_t heads, std::size_t kv_heads,
+                             std::size_t head_dim, std::size_t left,
+                             std::size_t right, std::size_t first,
+                             std::size_t count, float* out) {
+  if (tokens == 0 || count == 0)
+    return;
+  if (kv_heads == 0 || heads % kv_heads != 0 || first + count > tokens)
+    throw std::logic_error("invalid attention geometry");
+  AttentionRowsFast(q, k, v, sinks, tokens, heads, kv_heads, head_dim, left,
+                    right, first, count, out);
+}
+
+void ExpFast(const float* x, float* y, std::size_t n) { ExpFastClone(x, y, n); }
+
+float ExpFast(float x) {
+  float y;
+  ExpFastClone(&x, &y, 1);
+  return y;
+}
+
 void TopKSoftmax(const float* logits, std::size_t experts, std::size_t top_k,
                  std::int32_t* indices, float* weights) {
   if (top_k == 0 || top_k > experts)
@@ -319,6 +440,11 @@ void ClampedSwiglu(const float* h, std::size_t rows, std::size_t width,
       o[j] = (g * sigmoid) * (l + 1.0f);
     }
   }
+}
+
+void ClampedSwigluFast(const float* h, std::size_t rows, std::size_t width,
+                       float alpha, float limit, float* out) {
+  SwigluFastRows(h, rows, width, alpha, limit, out);
 }
 
 void LogSoftmax(const float* x, std::size_t rows, std::size_t width,

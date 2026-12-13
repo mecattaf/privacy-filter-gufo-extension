@@ -1,0 +1,5 @@
+guard-A.json pushes_per_s=15.60 p50_s=0.0410008430480957 p95_s=0.04766106605529785 errors=0
+guard-C-guard.json pushes_per_s=4.60 p50_s=0.04355621337890625 p95_s=0.4073197841644287 errors=0
+privacy-B.json requests_per_s=8.011 tokens_per_s=2403.4 p50_ms=124.421 p95_ms=130.586 errors=0
+privacy-C-privacy.json requests_per_s=4.383 tokens_per_s=1314.8 p50_ms=227.478 p95_ms=233.485 errors=0
+privacy-D-idle-neighbour.json requests_per_s=8.085 tokens_per_s=2425.5 p50_ms=123.367 p95_ms=128.092 errors=0

@@ -1,0 +1,35 @@
+UpdateCTestConfiguration  from :/work/pfperf.build/DartConfiguration.tcl
+Parse Config file:/work/pfperf.build/DartConfiguration.tcl
+Test project /work/pfperf.build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 221
+    Start 221: privacy_filter.npu_device
+
+221: Test command: /work/pfperf.build/extensions/build/privacy_filter/build/privacy_filter_npu_forward_test "/work/pfperf/tests/fixtures/reference" "--device"
+221: Working Directory: /work/pfperf.build/extensions/build/privacy_filter/build
+221: Test timeout computed to be: 3600
+221: device bfp16 (pack 3x4x8): layer 0 after_mlp vs emulated 0, logits vs emulated 9.54e-06, max|dlogp| vs cpu 6.28, argmax diff 2/7529, fixtures 5/5
+221: device pack 3x4x8 y path vs epilogue: layer 0 bit-equal 21/21 (max 0), logits bit-equal 21/21 (max 0)
+221: device pack 1x1x1 vs 3x4x8: layer 0 bit-equal 21/21 (max 0), logits bit-equal 21/21 (max 0)
+221: {"device":{"bfp16":{"pack":"3x4x8","load_seconds":2.009598488,"layers":[{"after_attention_max_abs_vs_emulated":0,"after_mlp_max_abs_vs_emulated":0},{"after_attention_max_abs_vs_emulated":0.03125,"after_mlp_max_abs_vs_emulated":0.031209945678710938},{"after_attention_max_abs_vs_emulated":0.03125,"after_mlp_max_abs_vs_emulated":0.031261444091796875},{"after_attention_max_abs_vs_emulated":0.031261444091796875,"after_mlp_max_abs_vs_emulated":0.031280517578125},{"after_attention_max_abs_vs_emulated":0.031280517578125,"after_mlp_max_abs_vs_emulated":0.0312652587890625},{"after_attention_max_abs_vs_emulated":0.031280517578125,"after_mlp_max_abs_vs_emulated":0.03125},{"after_attention_max_abs_vs_emulated":0.03125,"after_mlp_max_abs_vs_emulated":0.03118896484375},{"after_attention_max_abs_vs_emulated":0.03118896484375,"after_mlp_max_abs_vs_emulated":0.03125}],"logits_max_abs_vs_emulated":9.5367431640625e-06,"max_abs_log_prob_vs_cpu_fp32":6.281686782836914,"argmax_differences":2,"tokens":7529,"spans_equal_cases":21,"fixture_spans_equal":5,"predict_seconds":2.8630996389999996,"y_path_vs_epilogue":{"load_seconds":1.921175499,"cases":21,"layer0_bit_equal_cases":21,"logits_bit_equal_cases":21,"layer0_max_abs":0,"logits_max_abs":0},"plain_vs_packed":{"load_seconds":1.544571033,"cases":21,"layer0_bit_equal_cases":21,"logits_bit_equal_cases":21,"layer0_max_abs":0,"logits_max_abs":0}}},"threads":8}
+221: privacy_filter.npu_device: all checks passed
+1/1 Test #221: privacy_filter.npu_device ........   Passed   18.82 sec
+
+The following tests passed:
+	privacy_filter.npu_device
+
+100% tests passed out of 1
+
+Label Time Summary:
+external-model    =  18.82 sec*proc (1 test)
+hardware          =  18.82 sec*proc (1 test)
+npu               =  18.82 sec*proc (1 test)
+privacy_filter    =  18.82 sec*proc (1 test)
+slow              =  18.82 sec*proc (1 test)
+
+Total Test time (real) =  18.83 sec

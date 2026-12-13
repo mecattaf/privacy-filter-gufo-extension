@@ -1,0 +1,4 @@
+VmLck:	       0 kB
+VmPin:	       0 kB
+VmHWM:	 5578168 kB
+VmRSS:	 3224280 kB

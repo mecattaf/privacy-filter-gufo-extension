@@ -1,0 +1,31 @@
+{
+ "kind": "extension",
+ "backend": "npu",
+ "number_format": "bfp16",
+ "set": "adversarial",
+ "threads": 8,
+ "window": 4096,
+ "seconds": 39.4,
+ "argv": [
+  "/work/gpu-kit/out/pfperf-gate-20261213T084441Z/eval-binary.sh",
+  "--model",
+  "/models/openai-privacy-filter",
+  "--cases",
+  "/work/data/privacy-filter/cases/adversarial.jsonl",
+  "--out",
+  "/work/data/privacy-filter/npu-perf/run-perf2/adversarial.00000.jsonl",
+  "--log-probs",
+  "/work/data/privacy-filter/npu-perf/run-perf2/adversarial.00000.f32",
+  "--backend",
+  "npu",
+  "--number-format",
+  "bfp16",
+  "--threads",
+  "8",
+  "--window",
+  "4096",
+  "--router-stats",
+  "/work/data/privacy-filter/npu-perf/run-perf2/adversarial.00000.router.json"
+ ],
+ "host": "build-host"
+}

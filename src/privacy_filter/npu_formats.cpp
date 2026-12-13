@@ -308,4 +308,50 @@ void BfpProduct(const BfpWeights& weights, const float* x, std::size_t r0,
   }
 }
 
+void BuildPackBf16(int n, int k, int k_slots, int o_slots,
+                   std::span<const Bf16Matrix> members,
+                   std::vector<std::uint16_t>* out) {
+  if (n <= 0 || k <= 0 || k_slots <= 0 || o_slots <= 0 ||
+      members.size() > static_cast<std::size_t>(k_slots) * static_cast<std::size_t>(o_slots))
+    throw std::invalid_argument("BuildPackBf16: bad pack shape");
+  const std::size_t un = static_cast<std::size_t>(n), uk = static_cast<std::size_t>(k);
+  const std::size_t kw = uk * static_cast<std::size_t>(k_slots);
+  const std::size_t slots = static_cast<std::size_t>(k_slots) * static_cast<std::size_t>(o_slots);
+  out->resize(un * static_cast<std::size_t>(o_slots) * kw);
+  std::uint16_t* dst = out->data();
+  // Work items: one block of 64 outputs of one member slot.
+  constexpr std::size_t kBlock = 64;
+  const std::size_t blocks = (un + kBlock - 1) / kBlock;
+  gufo::npu::host::ParallelFor(slots * blocks, 1, [&](std::size_t lo, std::size_t hi) {
+    for (std::size_t t = lo; t < hi; ++t) {
+      const std::size_t m = t / blocks;
+      const std::size_t o0 = (t % blocks) * kBlock, o1 = std::min(un, o0 + kBlock);
+      const std::size_t o_slot = m / static_cast<std::size_t>(k_slots);
+      const std::size_t k_slot = m % static_cast<std::size_t>(k_slots);
+      std::uint16_t* block = dst + (o_slot * un) * kw + k_slot * uk;
+      const Bf16Matrix* v = m < members.size() ? &members[m] : nullptr;
+      if (!v || !v->w) {
+        for (std::size_t o = o0; o < o1; ++o)
+          std::fill_n(block + o * kw, uk, std::uint16_t{0});
+        continue;
+      }
+      if (v->col_stride == 1) {
+        for (std::size_t o = o0; o < o1; ++o)
+          std::copy_n(v->w + o * v->row_stride, uk, block + o * kw);
+        continue;
+      }
+      // A transposed view (the experts' [in][out] tensors): 64 x 64 tiles.
+      for (std::size_t i0 = 0; i0 < uk; i0 += kBlock) {
+        const std::size_t i1 = std::min(uk, i0 + kBlock);
+        for (std::size_t o = o0; o < o1; ++o) {
+          std::uint16_t* row = block + o * kw;
+          const std::uint16_t* src = v->w + o * v->row_stride;
+          for (std::size_t i = i0; i < i1; ++i)
+            row[i] = src[i * v->col_stride];
+        }
+      }
+    }
+  });
+}
+
 }  // namespace privacy_filter::npu

@@ -1,0 +1,4 @@
+tokens=128 base_ms=93.5 new_ms=97.5 speedup=0.96 base_runs=12 new_runs=12
+tokens=300 base_ms=203.5 new_ms=118.5 speedup=1.72 base_runs=12 new_runs=12
+tokens=512 base_ms=240.5 new_ms=158.0 speedup=1.52 base_runs=12 new_runs=12
+tokens=4096 base_ms=1447.5 new_ms=917.5 speedup=1.58 base_runs=12 new_runs=12

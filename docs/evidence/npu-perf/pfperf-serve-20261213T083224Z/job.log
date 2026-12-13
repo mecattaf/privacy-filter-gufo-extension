@@ -1,0 +1,3 @@
+job pfperf-serve start 2026-12-13T08:32:24Z lane=gpu payload=/work/gpu-kit/payloads/pfperf-serve.sh max=900 need=8GiB wait=3600s
+waiting: the lane is in use (08:32:44Z)
+admitted: slot=gpu need=8GiB running cpu jobs=0GiB device share=0GiB at 08:33:47Z

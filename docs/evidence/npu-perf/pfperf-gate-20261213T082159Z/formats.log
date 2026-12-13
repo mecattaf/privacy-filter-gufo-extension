@@ -1,0 +1,29 @@
+{
+ "npu-perf": {
+  "gate_pass": true,
+  "span_exact_match_b_c": 0.9897367246764837,
+  "recall_change_points": {
+   "pii300k": -0.20394289598911763,
+   "spy": -0.2945508100147265
+  },
+  "fixture_span_changed_rows": 0
+ },
+ "emulated-bfp16": {
+  "gate_pass": true,
+  "span_exact_match_b_c": 0.9899620789649788,
+  "recall_change_points": {
+   "pii300k": -0.20394289598911763,
+   "spy": -0.22091310751104487
+  },
+  "fixture_span_changed_rows": 0
+ },
+ "device-0.1.0": {
+  "gate_pass": true,
+  "span_exact_match_b_c": 0.9897367246764837,
+  "recall_change_points": {
+   "pii300k": -0.20394289598911763,
+   "spy": -0.2945508100147265
+  },
+  "fixture_span_changed_rows": 0
+ }
+}
