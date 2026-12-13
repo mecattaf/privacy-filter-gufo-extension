@@ -83,6 +83,20 @@ gufo_extension_target(
   LINK_LIBRARIES gufo_ext_runtime gufo_ext_core
 )
 
+# Unit costs of Gufo's NPU programs without a model (tools/perf/npu_microbench.cpp).
+# Compiled with the others; opens the device only when run (never by ctest).
+gufo_extension_target(
+  NAME privacy_filter_npu_microbench
+  SOURCES tools/perf/npu_microbench.cpp
+    src/privacy_filter/npu_formats.cpp
+    src/privacy_filter/npu_plan.cpp
+  LINK_LIBRARIES gufo_ext_runtime gufo_ext_core
+)
+if(TARGET privacy_filter_npu_microbench)
+  target_include_directories(privacy_filter_npu_microbench PRIVATE
+    "${GUFO_EXTENSION_BUILD_ROOT}/src")
+endif()
+
 # The operators are compared against the reference and across machines;
 # no fused multiply-add contraction anywhere in this extension's code.
 foreach(_privacy_filter_target IN ITEMS gufo_privacy_filter
