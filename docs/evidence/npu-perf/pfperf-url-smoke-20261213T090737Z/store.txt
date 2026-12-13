@@ -1,0 +1,2 @@
+installed.json
+privacy_filter

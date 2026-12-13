@@ -1,0 +1,10 @@
+{
+ "step": "pfperf-url-smoke",
+ "rc": 0,
+ "started": "2026-12-13T09:07:37Z",
+ "ended": "2026-12-13T09:07:47Z",
+ "peak_gtt": 17235968,
+ "min_avail_kib": 123598592,
+ "contention": false,
+ "note": "payload finished"
+}

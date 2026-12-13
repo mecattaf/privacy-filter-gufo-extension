@@ -1,0 +1,2 @@
+job pfperf-url-smoke start 2026-12-13T09:07:37Z lane=gpu payload=/work/gpu-kit/payloads/pfperf-url-smoke.sh max=900 need=8GiB wait=3600s
+admitted: slot=gpu need=8GiB running cpu jobs=0GiB device share=0GiB at 09:07:37Z

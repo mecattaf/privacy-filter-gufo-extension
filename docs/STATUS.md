@@ -320,10 +320,12 @@ released at load.
 | Gates (`pfperf-gate-20261213T082159Z` at f8b2938, `pfperf-gate-20261213T084441Z` at 1ea3566) | `privacy_filter.npu_device` passed: device against emulation as 0.1.0 (logits 9.5e-6, argmax 2/7,529, fixtures 5/5), 3x4x8 against 1x1x1 and epilogue against `y` bit-equal in 21/21 cases; number-format gate passes (-0.20 / -0.29 point, fixtures unchanged); spans equal to the 0.1.0 device run in 545 of 545 rows | measured |
 | Served (`pfperf-serve-20261213T085032Z`, 1ea3566 installed into an empty store) | `gufo decide` 3 spans; serve smoke passed; 24/24 concurrent equal sequential; 131,072 characters 200 in 12.7 s; 300-token requests p50 / p95 125 / 129 ms; 3.08 GiB serving, 3.48 GiB peak (gate 6 passes); server CPU 1.23-1.46 s per 1,000 tokens | measured |
 | Number formats (`pfperf-q8-20261213T083612Z`) | q8 124 / 237 / 359 ms and q8x2 181 / 367 / 590 ms at 128 / 300 / 512 tokens (steady state, 1x1x1): bfp16 stays the format | measured |
+| Second NPU user (`pfperf-two-npu-20261213T085657Z`): Qwen3Guard-Stream-0.6B serving on the NPU beside privacy_filter | both servers reach ready, both hardware contexts accepted; alone 8.0 requests/s (privacy, 300 tokens) and 15.6 pushes/s (guard); both busy 4.4 and 4.6 (p95 233 and 407 ms); guard idle: privacy 8.1 requests/s; no errors (PERF.md section 6) | measured |
+| Install by URL from the public tag (`pfperf-url-smoke-20261213T090737Z`) | `v0.2.0` (1ea2437) installed into an empty store in 20 s (crates fetched beforehand), recorded digest `sha256:773ccd7c...`; `gufo decide` 3 spans in 58 ms and serve smoke passed through that module | measured |
 | CPU suite at 1ea3566 (`-L cpu`, with the model) | 5 of 5 | cpu-tested |
 
-Device time of this work: about 21 minutes before the second-NPU-user step.
-No amdgpu or `amdxdna` line in any job's kernel log.
+Device time of this work: 1,582 s (26 minutes) over 11 jobs, against a
+75-minute budget. No amdgpu or `amdxdna` line in any job's kernel log.
 
 ## Observations
 

@@ -1,0 +1,4 @@
+pin: mlockall rc=0 errno=0 bytes=2798989498 seconds=0.1  waited=1s
+decide rc=0 seconds=3
+serve-smoke rc=0 seconds=6
+total seconds=10 kernel_lines=0

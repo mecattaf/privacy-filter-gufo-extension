@@ -33,6 +33,4 @@ amdgpu or amdxdna line.
 | `pfperf-serve-20261213T085032Z/` | 1ea3566 installed | as the first serve job | passed; 3.08 GiB serving, 3.48 GiB peak (gate 6 passes) |
 | `pfperf-two-npu-20261213T085657Z/` | 1ea3566 installed, beside the Qwen3Guard-Stream extension | phases A to D (guard alone, privacy alone, both busy, idle neighbour); `summary.txt` | both servers run; time-shared while both are busy (PERF.md section 6) |
 
-The `pfperf-url-smoke` job (installation by URL from the tagged public
-commit) ran after this tree was published and is reported in the registry
-pull request.
+| `pfperf-url-smoke-20261213T090737Z/` | `v0.2.0` (1ea2437) installed by URL from the public repository into an empty store (`install.log`, `store.txt`) | `gufo decide` 3 spans, serve smoke passed (this job ran after the release commit was published, so the public `v0.2.0` tree does not contain it) |
