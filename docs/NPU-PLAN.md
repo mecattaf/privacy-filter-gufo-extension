@@ -158,6 +158,14 @@ Format-level error on random BF16 matrices with Gaussian activations
 
 How one Run becomes dispatches (read, replicated in `npu_plan.cpp`):
 
+(Device finding, 2026-12-13: BfpGemm's dispatch generator accepts a batch
+stride of at most 2^20 words, which `Plan` does not check; the extension
+now orders each Run's calls so that matrices further apart are never
+neighbours (`npu::BfpBatchSafeOrder`, STATUS.md "NPU on the device").
+`PlanBfpRun` below does not model that order, so its job counts for the
+expert Runs are lower bounds. The timings in this section stay assumed;
+measured tokens/s are in QUALITY.md section 8.)
+
 - **BfpGemm** (`Plan`, `bfp_gemm.cpp:382-453`; `Add`, `:346-380`): calls
   whose rows fit one band (512 rows for `bfpgemm`, 128 for `bfpgemm_s`),
   whose matrix has one output group (at most 1,024 outputs) and whose
