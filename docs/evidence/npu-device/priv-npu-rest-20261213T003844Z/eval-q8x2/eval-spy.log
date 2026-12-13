@@ -1,0 +1,16 @@
+loaded npu/q8x2 in 13.92 s
+error: NPU buffer allocation: DRM_IOCTL_AMDXDNA_CREATE_BO IOCTL failed (err=-28): No space left on device
+Traceback (most recent call last):
+  File "/work/privacy-filter-gufo-extension/tools/eval/frozen_eval.py", line 681, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/work/privacy-filter-gufo-extension/tools/eval/frozen_eval.py", line 677, in main
+    return args.func(args)
+           ~~~~~~~~~^^^^^^
+  File "/work/privacy-filter-gufo-extension/tools/eval/frozen_eval.py", line 313, in cmd_extension
+    subprocess.run(argv, check=True)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "/work/venv/python/lib/python3.13/subprocess.py", line 578, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['/work/privacy-filter-gufo-extension.build/extensions/build/privacy_filter/build/privacy_filter_eval', '--model', '/models/openai-privacy-filter', '--cases', '/work/data/privacy-filter/cases/spy.jsonl', '--out', '/work/data/privacy-filter/npu-night/run-q8x2/spy.00000.jsonl', '--log-probs', '/work/data/privacy-filter/npu-night/run-q8x2/spy.00000.f32', '--backend', 'npu', '--number-format', 'q8x2', '--threads', '8', '--window', '4096', '--router-stats', '/work/data/privacy-filter/npu-night/run-q8x2/spy.00000.router.json']' returned non-zero exit status 1.

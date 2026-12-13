@@ -1,0 +1,71 @@
+== npu bfp16 bench 512
+loaded in 5.22 s
+run 0: 512 tokens in 0.387 s (1323 tokens/s)
+run 1: 512 tokens in 0.383 s (1336 tokens/s)
+run 2: 512 tokens in 0.346 s (1478 tokens/s)
+{"tokens":512,"backend":"npu-bfp16","window":4096,"threads":8,"load_seconds":5.218439975,"seconds":[0.387051405,0.383336772,0.346445677]}
+== cpu threads 8 bench 512
+loaded in 1.19 s
+run 0: 512 tokens in 0.327 s (1567 tokens/s)
+run 1: 512 tokens in 0.321 s (1597 tokens/s)
+run 2: 512 tokens in 0.365 s (1403 tokens/s)
+{"tokens":512,"backend":"cpu","window":4096,"threads":8,"load_seconds":1.190932891,"seconds":[0.326762761,0.320516354,0.364906692]}
+== npu bfp16 bench 4096
+loaded in 3.56 s
+run 0: 4096 tokens in 1.904 s (2151 tokens/s)
+run 1: 4096 tokens in 2.030 s (2018 tokens/s)
+run 2: 4096 tokens in 1.990 s (2059 tokens/s)
+{"tokens":4096,"backend":"npu-bfp16","window":4096,"threads":8,"load_seconds":3.561001277,"seconds":[1.903829182,2.029673313,1.989574143]}
+== cpu threads 8 bench 4096
+loaded in 1.94 s
+run 0: 4096 tokens in 2.773 s (1477 tokens/s)
+run 1: 4096 tokens in 2.427 s (1688 tokens/s)
+run 2: 4096 tokens in 2.524 s (1623 tokens/s)
+{"tokens":4096,"backend":"cpu","window":4096,"threads":8,"load_seconds":1.93895046,"seconds":[2.772980082,2.426635486,2.524190298]}
+== npu profile 4096
+bfpgemm: 1 jobs, pack 95.4 npu 362.4 unpack 192.1 us
+bfpgemm: 32 jobs, pack 2356.3 npu 5841.5 unpack 1808.6 us
+bfpgemm: 1 jobs, pack 135.8 npu 334.8 unpack 138.9 us
+bfpgemm: 2 jobs, pack 352.5 npu 1226.0 unpack 721.9 us
+bfpgemm: 1 jobs, pack 571.4 npu 722.8 unpack 516.9 us
+bfpgemm: 32 jobs, pack 965.5 npu 5883.9 unpack 1584.6 us
+bfpgemm: 32 jobs, pack 878.2 npu 5884.7 unpack 1536.3 us
+bfpgemm: 13 jobs, pack 530.7 npu 2519.5 unpack 792.2 us
+bfpgemm: 27 jobs, pack 2180.0 npu 10582.0 unpack 2099.5 us
+bfpgemm: 7 jobs, pack 3388.3 npu 1367.5 unpack 432.6 us
+bfpgemm: 2 jobs, pack 417.7 npu 5594.3 unpack 965.8 us
+bfpgemm: 1 jobs, pack 429.0 npu 664.4 unpack 1228.2 us
+bfpgemm: 30 jobs, pack 2364.9 npu 5772.0 unpack 2640.5 us
+bfpgemm: 29 jobs, pack 1275.8 npu 7295.0 unpack 4189.4 us
+bfpgemm: 14 jobs, pack 484.1 npu 5991.0 unpack 584.7 us
+bfpgemm: 27 jobs, pack 1916.9 npu 5440.0 unpack 1530.7 us
+bfpgemm: 8 jobs, pack 3294.8 npu 1591.0 unpack 424.1 us
+bfpgemm: 2 jobs, pack 906.1 npu 1893.1 unpack 1093.8 us
+bfpgemm: 1 jobs, pack 374.6 npu 1385.5 unpack 426.5 us
+bfpgemm: 30 jobs, pack 1656.1 npu 5710.2 unpack 4108.8 us
+bfpgemm: 30 jobs, pack 1179.9 npu 5579.4 unpack 4180.4 us
+bfpgemm: 15 jobs, pack 671.4 npu 3386.8 unpack 3506.2 us
+bfpgemm: 23 jobs, pack 4384.2 npu 3331.4 unpack 3958.8 us
+bfpgemm: 7 jobs, pack 623.2 npu 1075.0 unpack 451.8 us
+bfpgemm: 2 jobs, pack 332.0 npu 1121.5 unpack 660.4 us
+bfpgemm: 1 jobs, pack 343.8 npu 483.4 unpack 377.5 us
+bfpgemm: 32 jobs, pack 4289.0 npu 3783.1 unpack 1247.3 us
+bfpgemm: 32 jobs, pack 5135.1 npu 3774.9 unpack 1923.4 us
+bfpgemm: 10 jobs, pack 495.5 npu 1450.2 unpack 2052.6 us
+bfpgemm: 28 jobs, pack 3275.5 npu 3580.0 unpack 3924.6 us
+bfpgemm: 5 jobs, pack 1815.6 npu 1340.4 unpack 370.1 us
+bfpgemm: 2 jobs, pack 402.9 npu 1572.7 unpack 3232.6 us
+bfpgemm: 1 jobs, pack 409.1 npu 622.7 unpack 369.9 us
+bfpgemm: 31 jobs, pack 916.5 npu 5241.2 unpack 1827.2 us
+bfpgemm: 28 jobs, pack 1099.7 npu 5096.1 unpack 1572.9 us
+bfpgemm: 23 jobs, pack 846.9 npu 3931.0 unpack 894.8 us
+bfpgemm: 29 jobs, pack 1891.7 npu 5631.2 unpack 2125.4 us
+bfpgemm: 8 jobs, pack 731.3 npu 1921.6 unpack 519.7 us
+run 0: 4096 tokens in 2.434 s (1683 tokens/s)
+{"tokens":4096,"backend":"npu-bfp16","window":4096,"threads":8,"load_seconds":4.631203479,"seconds":[2.433974969]}
+== npu 128
+loaded in 3.96 s
+run 0: 128 tokens in 0.174 s (738 tokens/s)
+run 1: 128 tokens in 0.136 s (939 tokens/s)
+run 2: 128 tokens in 0.135 s (948 tokens/s)
+{"tokens":128,"backend":"npu-bfp16","window":4096,"threads":8,"load_seconds":3.963431319,"seconds":[0.173546424,0.136315889,0.135040373]}

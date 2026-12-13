@@ -34,13 +34,14 @@ The Gemm (`gemm.hpp`) has two implementations behind one host path:
 `npu_formats.cpp`; an `fp32` variant runs the CPU backend's kernels and
 reproduces the CPU backend bit for bit).
 
-The provider uses the NPU only with `--npu` (or
-`--privacy-filter-backend npu`), and only after `gufo::npu::ProbeDevices()`
-(a sysfs scan of `/sys/class/accel/*/device/driver` for `amdxdna`; nothing
-is opened) finds a device; otherwise it refuses to start with
-`--npu: no AMD XDNA NPU on this machine (no amdxdna node under
-/sys/class/accel); run without --npu to use the CPU backend`. Without
-`--npu` the CPU backend serves, unchanged.
+The provider serves the NPU backend only, in bfp16 (`--npu` is accepted
+and changes nothing), and only after `gufo::npu::ProbeDevices()` (a sysfs
+scan of `/sys/class/accel/*/device/driver` for `amdxdna`; nothing is
+opened) finds a device; otherwise it refuses to start with "privacy-filter
+serves on the AMD XDNA NPU only: no AMD XDNA NPU on this machine". The CPU
+backend remains in the library as the tests' and tools' reference. (This
+paragraph described a CPU default and `--privacy-filter-backend` before
+the 2026-12-13 release decisions; STATUS.md has the history.)
 
 ## 2. Shapes (from the real safetensors header)
 

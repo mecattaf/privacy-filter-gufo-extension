@@ -1,0 +1,42 @@
+== bfp16 2026-12-13T02:15:33+01:00
+loaded in 23.22 s
+bfpgemm: 1 jobs, pack 1204.3 npu 134282.7 unpack 72.7 us
+bfpgemm: 1 jobs, pack 89.6 npu 240.4 unpack 20.4 us
+bfpgemm: 32 jobs, pack 737.5 npu 3817.7 unpack 690.1 us
+bfpgemm: 14 jobs, pack 94.1 npu 1695.0 unpack 262.1 us
+bfpgemm: 20 jobs, pack 355.9 npu 3871.0 unpack 131.9 us
+bfpgemm: 1 jobs, pack 23.4 npu 163.3 unpack 17.4 us
+bfpgemm: 1 jobs, pack 13.8 npu 140.3 unpack 11.5 us
+bfpgemm: 52 jobs, pack 308.0 npu 3561.4 unpack 266.1 us
+bfpgemm: 24 jobs, pack 317.1 npu 1800.4 unpack 139.4 us
+bfpgemm: 1 jobs, pack 14.8 npu 150.2 unpack 13.1 us
+bfpgemm: 1 jobs, pack 11.2 npu 130.3 unpack 8.9 us
+bfpgemm: 34 jobs, pack 158.2 npu 2370.4 unpack 180.5 us
+bfpgemm: 19 jobs, pack 196.8 npu 1264.7 unpack 97.3 us
+bfpgemm: 1 jobs, pack 10.8 npu 153.6 unpack 12.2 us
+bfpgemm: 1 jobs, pack 11.5 npu 124.7 unpack 9.2 us
+bfpgemm: 49 jobs, pack 215.9 npu 3370.8 unpack 238.8 us
+bfpgemm: 22 jobs, pack 320.0 npu 1687.6 unpack 133.7 us
+bfpgemm: 1 jobs, pack 62.2 npu 2572.9 unpack 30.7 us
+bfpgemm: 1 jobs, pack 25.0 npu 185.0 unpack 15.5 us
+bfpgemm: 32 jobs, pack 683.3 npu 3811.4 unpack 564.5 us
+bfpgemm: 15 jobs, pack 99.7 npu 1815.8 unpack 273.7 us
+bfpgemm: 20 jobs, pack 340.7 npu 3894.9 unpack 125.5 us
+bfpgemm: 1 jobs, pack 24.6 npu 145.5 unpack 14.0 us
+bfpgemm: 1 jobs, pack 11.7 npu 119.8 unpack 9.5 us
+bfpgemm: 48 jobs, pack 469.4 npu 3296.9 unpack 231.0 us
+bfpgemm: 27 jobs, pack 268.3 npu 1761.0 unpack 130.6 us
+bfpgemm: 1 jobs, pack 11.7 npu 154.7 unpack 12.9 us
+bfpgemm: 1 jobs, pack 11.1 npu 127.4 unpack 7.8 us
+bfpgemm: 39 jobs, pack 171.3 npu 2698.0 unpack 192.6 us
+bfpgemm: 19 jobs, pack 226.8 npu 1378.3 unpack 128.0 us
+bfpgemm: 1 jobs, pack 18.8 npu 147.8 unpack 11.1 us
+bfpgemm: 1 jobs, pack 11.5 npu 126.4 unpack 9.1 us
+bfpgemm: 51 jobs, pack 212.0 npu 3512.1 unpack 247.1 us
+bfpgemm: 24 jobs, pack 300.6 npu 1766.9 unpack 135.4 us
+{"schema_version":1,"summary":{"output_mode":"typed","span_count":3,"by_label":{"private_email":1,"private_person":1,"private_phone":1},"decoded_mismatch":false},"text":"Hi, I am Maria Garcia. Call me at +1 415 555 0134 or write to maria.garcia@example.org.","detected_spans":[{"label":"private_person","start":9,"end":21,"text":"Maria Garcia","placeholder":"<PRIVATE_PERSON>","byte_start":9,"byte_end":21},{"label":"private_phone","start":34,"end":49,"text":"+1 415 555 0134","placeholder":"<PRIVATE_PHONE>","byte_start":34,"byte_end":49},{"label":"private_email","start":62,"end":86,"text":"maria.garcia@example.org","placeholder":"<PRIVATE_EMAIL>","byte_start":62,"byte_end":86}],"redacted_text":"Hi, I am <PRIVATE_PERSON>. Call me at <PRIVATE_PHONE> or write to <PRIVATE_EMAIL>."}
+
+real	0m23.917s
+user	0m4.400s
+sys	0m3.904s
+rc=0

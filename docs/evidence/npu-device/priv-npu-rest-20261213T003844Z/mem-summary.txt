@@ -1,0 +1,1 @@
+samples 506 over 513 s; peak GTT used 25669632 bytes; min MemAvailable 100335636 kB

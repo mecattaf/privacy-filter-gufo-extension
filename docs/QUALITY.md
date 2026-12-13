@@ -11,8 +11,9 @@ text that may not be redistributed).
 Labels: **measured** (run and observed), **reference-captured** (output of
 `opf`, the official runtime), **cpu-tested** (a check that ran on the CPU
 and passed or failed), **emulated (format-level), not device** (the NPU
-number formats computed on the CPU), **assumed** (not checked). Nothing
-here ran on a GPU or an NPU.
+number formats computed on the CPU), **assumed** (not checked). Sections
+1 to 7 ran on the CPU only; section 8 is the NPU backend on a Strix Halo
+XDNA NPU (2026-12-13). Nothing ran on a GPU.
 
 In short: every gate passes. Against `opf` FP32 on 1,045 frozen rows
 (300,425 tokens of model input plus the 500-string tokenizer corpus), the
@@ -31,6 +32,13 @@ most 0.5 point below FP32, fixtures unchanged): bfp16, the default, loses
 0.20 and 0.22 point of recall; q8x2 changes no span (section 6,
 **emulated (format-level), not device**).
 
+On the NPU itself (section 8, **measured**), the served bfp16 backend
+passes the same gate on all four frozen sets: no fixture span changes,
+recall 0.20 point lower on PII-Masking-300k and 0.29 lower on SPY, and its
+spans equal the CPU emulation's except in one SPY row. q8x2 could not finish
+the evaluation on the device (the NPU ran out of buffer space) and is not
+served.
+
 ## 1. Gates
 
 Extension built from commit `dd8f485` (CPU backend, FP32, 16 threads, 4,096-token
@@ -45,7 +53,10 @@ windows) against `opf` @ `f7f00ca7` in FP32 on the CPU.
 | 3 | Redacted text byte-identical (a) | 5 of 5 (complete output identical in 5 of 5) | 100% | **pass** (cpu-tested) |
 | 4 | Span F1 on (b), sanity | 0.920 typed, 0.924 untyped (gold as given); 0.925 / 0.930 with adjacent gold spans merged; card 0.926 | none (design proposal: within 0.01) | reported; within 0.01 (cpu-tested) |
 | 6 | Service: 8 concurrent = sequential; 131,072 characters windowed, no crash, RSS < 4 GiB | 24/24 equal; HTTP 200 in 22.1 s, 56,263 tokens in 14 windows; peak RSS 3.28 GiB | all equal; < 4 GiB | **pass** (measured) |
-| 5 | Q8 experts: span-recall drop on (b), changes on (a) | emulated only, section 6: q8 -0.07 point, q8x2 0; no fixture span changes in either | <= 0.5 point; 0 | **pass, emulated only** (section 6; not run on a device) |
+| 5 | Q8 experts: span-recall drop on (b), changes on (a) | emulated only, section 6: q8 -0.07 point, q8x2 0; no fixture span changes in either. On the device q8x2 stopped with NPU buffer exhaustion after 6 to 31 rows (section 8) | <= 0.5 point; 0 | **pass, emulated only**; not served |
+| 3 (NPU) | Viterbi spans exact (b + c), bfp16 on the NPU device | 98.97% (section 8) | >= 99.9% | **not met**: gate 3 is the FP32 port's parity gate; bfp16 weights change near-tied spans by design, and the NPU is judged by the number-format gate in the next row (proposed in the brief, applied in section 6) |
+| format (NPU) | bfp16 on the NPU device: recall drop on (b) and (c), fixture spans | -0.20 / -0.29 point; 0 fixture span changes (section 8) | <= 0.5 point; 0 | **pass** (measured) |
+| 6 (NPU) | Service on the NPU: resident memory | peak 7.9 GiB (VmHWM), section 8 | < 4 GiB (set for the CPU backend) | **not met** (measured); reported, not relaxed |
 
 Per set:
 
@@ -273,10 +284,9 @@ the CPU backend's 2,280 to 2,640 tokens/s for the whole forward on 8 threads
 (`docs/NPU-PLAN.md` section 5). Its cost is the
 largest format error of the three (0.2 point of recall on both public sets,
 3 adversarial rows) and the two BfpGemm instances its arena needs. q8x2
-stays selectable (`--privacy-filter-npu-format q8x2`) as the exact
-alternative and the fallback if a second BfpGemm instance cannot be opened.
-The choice is revisited when `docs/HARDWARE.md` N3 and N4 measure quality
-and tokens/s on a device.
+was kept selectable as the exact alternative until the device runs of
+section 8, where it exhausted the NPU's buffer space; bfp16 is now the only
+served format.
 
 `privacy_filter.npu_forward` (23 reference cases, **cpu-tested**, gates: fp32
 bit-identical, argmax agreement at least 99% per format, fixture spans kept
@@ -289,18 +299,88 @@ error moves near-tied experts.
 
 ## 7. What was not verified
 
-- No GPU or NPU run of any kind. The NPU backend is compiled, not run;
-  section 6 is a CPU emulation of its number formats, and the device's
-  arithmetic is assumed to match the kernel source (`docs/HARDWARE.md`
-  lists the checks).
+- No GPU run of any kind. The NPU backend ran on one device (section 8);
+  not run there: a second process using the NPU at the same time, the
+  32,768-token bench, a long soak of the server, GPU and NPU work at once,
+  and a quiet host.
 - Throughput on a quiet host; first-request latency with a cold page cache
   after this package's prefault change (the cold-cache load itself reads
   2.8 GB from the Library).
 - CredData (the card's secret benchmark): licence and pin not checked; the
   card's secret span F1 of 0.617 is not re-measured here.
 - Non-English accuracy: only single adversarial strings.
-- Gate 5 of the design (Q8 experts): emulated only (section 6).
-- NPU tokens/s: every NPU timing in `docs/NPU-PLAN.md` is assumed from
-  Gufo's notes.
+- Gate 5 of the design (Q8 experts): emulated only (section 6); on the
+  device q8x2 ran out of NPU buffer space before finishing (section 8).
+- NPU tokens/s: measured on a busy host only (section 8); the per-dispatch
+  timings in `docs/NPU-PLAN.md` remain assumed from Gufo's notes.
 - Router flips were located only in the 10 rows whose log-probabilities
   differ by more than 1e-3; rows below that threshold were not searched.
+
+## 8. NPU backend on the device (measured)
+
+The NPU backend in bfp16 (build `66ecda0`) on a Strix Halo XDNA NPU (Linux
+7.4.0-rc6, `amdxdna`, firmware 1.1.2.65, Gufo 0.41.0's XRT), on a host
+shared with other jobs. Runs and logs: STATUS.md "NPU on the device";
+evidence `evidence/npu-device/`. The frozen evaluation is the one of
+section 6 (`privacy_filter_eval --backend npu --number-format bfp16`, 8
+host threads, window 4,096), compared by `frozen_eval.py formats` with the
+CPU FP32 run (`ext-cpu-fp32`, identical to opf FP32) and with the emulated
+bfp16 run of section 6. Report:
+`evidence/npu-device/priv-npu-rest-20261213T003844Z/eval-bfp16/formats-npu.json`.
+**measured**
+
+| Run | Fixtures: spans changed (16 spans) | PII-Masking-300k: spans equal to FP32 / recall change / changed rows | SPY: spans equal / recall change / changed rows | Adversarial: spans equal, rows changed / argmax equal to FP32 | Gate |
+| --- | --- | --- | --- | --- | --- |
+| **NPU, bfp16 (device)** | 0 | 1,539 of 1,547 / -0.20 point / 7 | 2,897 of 2,915 / -0.29 point / 20 | 17,429 of 17,432, 3 / 99.48% | **pass** |
+| bfp16 emulated on the CPU (section 6) | 0 | 1,539 of 1,547 / -0.20 point / 7 | 2,899 of 2,915 / -0.22 point / 19 | 17,429 of 17,432, 3 / 99.54% | pass |
+
+Gate (section 6): span recall on PII-Masking-300k and on SPY at most 0.5
+point below the FP32 run (typed, gold spans as given) and no span change on
+the five opf fixtures. Spans equal to FP32 on (b)+(c): 98.97% on the device,
+99.00% emulated. Gate 3's 99.9% exact spans is the FP32 port's parity
+gate and is not met by bfp16 on the device or in the emulation; the number
+format is judged by the gate above, as in section 6.
+
+Device against emulation: equal in every count on the fixtures and on
+PII-Masking-300k (also 32 argmax differences each); on SPY the device
+changes one more row (one gold span fewer found: -0.29 against -0.22 point
+of recall) and differs from FP32 at 134 tokens against 133; on the
+adversarial set the spans and changed rows agree and the device differs
+from FP32 at 805 tokens against 706. The device test
+(`privacy_filter.npu_device`, 23 reference cases) found layer 0 after the
+experts equal to the emulation (max abs 0) and the logits within 9.5e-6,
+so the device arithmetic matches the emulation's model to float rounding
+(NPU-PLAN.md section 4); the remaining differences flip near-tied
+decisions further along, as the emulation's own differences from FP32 do.
+
+Throughput on the device (`privacy_filter_probe --bench`, page cache warm,
+busy host; the CPU baseline in the same job). **measured**
+
+| Tokens | NPU bfp16 | CPU FP32, 8 threads (same job) |
+| ---: | --- | --- |
+| 128 | 738 to 948 tokens/s | - |
+| 512 | 1,323 to 1,478 tokens/s | 1,403 to 1,597 tokens/s |
+| 4,096 | 2,018 to 2,151 tokens/s | 1,477 to 1,688 tokens/s |
+
+The frozen evaluation ran at 469 (fixtures, 145 tokens), 515
+(PII-Masking-300k, short rows), 1,446 (SPY) and 1,860 (adversarial) tokens
+per second in the pipeline. As planned (NPU-PLAN.md section 5), the NPU
+gains only on long windows: it is about 1.3 times the 8-thread CPU at 4,096
+tokens and level with it at 512. Its host part (attention, router, SwiGLU)
+still uses 8 CPU threads, so the NPU does not free the CPU. The CPU numbers
+here are below section 4's (2,520 to 2,640 tokens/s at 512 and 4,096) because
+the host was busier.
+
+Service on the NPU: `gufo serve decision` with the installed module loaded
+in 1,963 ms and answered typed and redacted requests in 83 and 31 ms; peak
+resident memory 7.9 GiB (VmHWM), against gate 6's 4 GiB, which was set for
+the CPU backend: the NPU backend adds the two BfpGemm arenas (planned 5.29
+GB pinned) to the 2.8 GB of mapped weights. Gate 6's resident-memory limit
+is **not met** on the NPU; it is reported here, not relaxed.
+
+q8x2 on the device: the probe and the five fixtures ran, then every larger
+set failed with `DRM_IOCTL_AMDXDNA_CREATE_BO` ENOSPC after 6 to 31 rows:
+Gufo 0.41.0's Q8Gemm keeps one NPU instruction buffer per distinct call
+list without eviction, and grouped expert calls differ in almost every
+window. It ran at 281 to 777 tokens/s. The provider therefore serves bfp16
+only; the Q8 formats remain in the tools for evaluation.

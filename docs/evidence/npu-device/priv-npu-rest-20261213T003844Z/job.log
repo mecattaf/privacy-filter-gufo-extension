@@ -1,0 +1,1 @@
+job priv-npu-rest start 2026-12-13T00:38:44Z lane=gpu payload=/work/gpu-kit/payloads/priv-npu-rest.sh max=6900 need=16GiB wait=3600s

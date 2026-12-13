@@ -1,0 +1,10 @@
+{
+ "step": "priv-npu-probe",
+ "rc": 0,
+ "started": "2026-12-13T00:04:40Z",
+ "ended": "2026-12-13T00:36:03Z",
+ "peak_gtt": 17235968,
+ "min_avail_kib": 115384392,
+ "contention": false,
+ "note": "payload finished"
+}

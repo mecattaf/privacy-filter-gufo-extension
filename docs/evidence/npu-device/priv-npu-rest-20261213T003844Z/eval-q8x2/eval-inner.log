@@ -1,0 +1,23 @@
+== fixtures 2026-12-13T02:21:31+01:00
+set=fixtures rc=0
+5 rows, 145 tokens, 0.73 s in Predict (198 tokens/s)
+{"kind": "extension", "backend": "npu", "number_format": "q8x2", "set": "fixtures", "threads": 8, "window": 4096, "seconds": 16.9, "argv": ["/work/privacy-filter-gufo-extension.build/extensions/build/privacy_filter/build/privacy_filter_eval", "--model", "/models/openai-privacy-filter", "--cases", "/work/data/privacy-filter/cases/fixtures.jsonl", "--out", "/work/data/privacy-filter/npu-night/run-q8x2/fixtures.00000.jsonl", "--log-probs", "/work/data/privacy-filter/npu-night/run-q8x2/fixtures.00000.f32", "--backend", "npu", "--number-format", "q8x2", "--threads", "8", "--window", "4096", "--router-stats", "/work/data/privacy-filter/npu-night/run-q8x2/fixtures.00000.router.json"], "host": "build-host"}
+== spy 2026-12-13T02:21:48+01:00
+set=spy rc=1
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['/work/privacy-filter-gufo-extension.build/extensions/build/privacy_filter/build/privacy_filter_eval', '--model', '/models/openai-privacy-filter', '--cases', '/work/data/privacy-filter/cases/spy.jsonl', '--out', '/work/data/privacy-filter/npu-night/run-q8x2/spy.00000.jsonl', '--log-probs', '/work/data/privacy-filter/npu-night/run-q8x2/spy.00000.f32', '--backend', 'npu', '--number-format', 'q8x2', '--threads', '8', '--window', '4096', '--router-stats', '/work/data/privacy-filter/npu-night/run-q8x2/spy.00000.router.json']' returned non-zero exit status 1.
+== pii300k 2026-12-13T02:22:13+01:00
+set=pii300k rc=1
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['/work/privacy-filter-gufo-extension.build/extensions/build/privacy_filter/build/privacy_filter_eval', '--model', '/models/openai-privacy-filter', '--cases', '/work/data/privacy-filter/cases/pii300k.jsonl', '--out', '/work/data/privacy-filter/npu-night/run-q8x2/pii300k.00000.jsonl', '--log-probs', '/work/data/privacy-filter/npu-night/run-q8x2/pii300k.00000.f32', '--backend', 'npu', '--number-format', 'q8x2', '--threads', '8', '--window', '4096', '--router-stats', '/work/data/privacy-filter/npu-night/run-q8x2/pii300k.00000.router.json']' returned non-zero exit status 1.
+== adversarial 2026-12-13T02:22:36+01:00
+set=adversarial rc=1
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['/work/privacy-filter-gufo-extension.build/extensions/build/privacy_filter/build/privacy_filter_eval', '--model', '/models/openai-privacy-filter', '--cases', '/work/data/privacy-filter/cases/adversarial.jsonl', '--out', '/work/data/privacy-filter/npu-night/run-q8x2/adversarial.00000.jsonl', '--log-probs', '/work/data/privacy-filter/npu-night/run-q8x2/adversarial.00000.f32', '--backend', 'npu', '--number-format', 'q8x2', '--threads', '8', '--window', '4096', '--router-stats', '/work/data/privacy-filter/npu-night/run-q8x2/adversarial.00000.router.json']' returned non-zero exit status 1.
+== formats 2026-12-13T02:22:59+01:00
+formats rc=0
+   "spy": 0.0
+  },
+  "fixture_span_changed_rows": 0
+ }
+}

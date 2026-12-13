@@ -1,0 +1,20 @@
+{
+ "npu-q8x2": {
+  "gate_pass": null,
+  "span_exact_match_b_c": 1.0,
+  "recall_change_points": {
+   "pii300k": 3.1614267271219187,
+   "spy": 0.11135457451776354
+  },
+  "fixture_span_changed_rows": 0
+ },
+ "emulated-q8x2": {
+  "gate_pass": true,
+  "span_exact_match_b_c": 1.0,
+  "recall_change_points": {
+   "pii300k": 0.0,
+   "spy": 0.0
+  },
+  "fixture_span_changed_rows": 0
+ }
+}

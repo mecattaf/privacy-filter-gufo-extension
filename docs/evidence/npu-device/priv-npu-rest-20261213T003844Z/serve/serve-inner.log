@@ -1,0 +1,9 @@
+decide rc=0 seconds=2.32091
+decide exit=0 seconds=2.546
+serve ready=1 seconds=2.633
+redacted http=200
+empty http=200
+unknown-field http=400
+bad-mode http=400
+no-text http=400
+smoke rc=0

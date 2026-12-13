@@ -15,14 +15,16 @@ schema.
 - Weights: original BF16 `model.safetensors` at revision
   `7ffa9a043d54d1be65afb281eddf0ffbe629385b` (2.8 GB), pinned in
   `extension.json` and `models.lock.json`.
-- Memory: the BF16 expert tables stay memory-mapped and are read in at load
-  (about 2.8 GB resident).
+- Memory: the BF16 weights stay memory-mapped and are read in at load
+  (2.8 GB), and the NPU weight arenas are pinned host memory (planned 5.29
+  GB): about 8 GiB resident when serving (measured, docs/QUALITY.md
+  section 8).
 - Backends:
 
   | Backend | State |
   | --- | --- |
   | `cpu` (tests only, not served) | FP32 from the BF16 checkpoint; the oracle the tests and the evaluation tools compare the NPU backend with. The provider never constructs it. |
-  | `npu` (AMD XDNA), served | **Compiled; device run pending (see docs/STATUS.md).** Projections and grouped expert products on Gufo's BfpGemm (bfp16, default) or Q8Gemm (q8x2, q8) programs, the rest on the host ([docs/NPU-PLAN.md](docs/NPU-PLAN.md)). Starts only where the kernel exposes an XDNA device and refuses otherwise. Its number formats were evaluated in a CPU emulation (below); [docs/HARDWARE.md](docs/HARDWARE.md) lists the device checks still to run. By Gufo's published per-tile and per-job figures (assumed, not measured) it could beat the CPU backend only on inputs of about 512 tokens or more. |
+  | `npu` (AMD XDNA), served | **Measured on a Strix Halo NPU (Linux 7.4.0-rc6, `amdxdna`).** Projections and grouped expert products in bfp16 on Gufo's BfpGemm program, attention, router and SwiGLU on 8 host threads ([docs/NPU-PLAN.md](docs/NPU-PLAN.md)). Starts only where the kernel exposes an XDNA device and refuses otherwise. On the device it passes the number-format gate on the frozen evaluation (below; [docs/QUALITY.md](docs/QUALITY.md) section 8) and runs at about 2,100 tokens/s on 4,096-token windows, about the 8-thread CPU's speed at 512 tokens (busy host). Resident memory about 8 GiB. |
 
 ## Limits (read before relying on it)
 
@@ -53,9 +55,12 @@ backend (FP32), against `opf` FP32:
 | 8 concurrent requests; one 131,072-character request | answers equal to sequential ones; 200 in 22 s, peak RSS 3.3 GiB | measured |
 | CPU throughput, shared host | 2,280 to 2,640 tokens/s with 8 threads, 3,060 to 3,710 with 16 | measured |
 | NPU number formats on the frozen evaluation, against the FP32 run | all three pass the proposed gate (recall at most 0.5 point lower, fixtures unchanged): bfp16 (default) 99.0% of spans equal, recall -0.20 / -0.22 point; q8x2 100% equal; q8 99.2% equal, -0.07 / 0 point | emulated (format-level), not device |
-| NPU backend on a device | not run (no NPU on the build machine) | - |
+| NPU backend (bfp16) on a Strix Halo NPU, frozen evaluation against the FP32 run | gate passes: no fixture span changed, recall -0.20 point (PII-Masking-300k) and -0.29 (SPY); 98.97% of spans equal to FP32 (gate 3's 99.9% is the FP32 port's gate and is not met by bfp16); device equal to its CPU emulation except one SPY row | measured |
+| NPU service | `gufo serve decision` loads in 2.0 s, answers in 31 to 83 ms; peak resident memory 7.9 GiB (gate 6's 4 GiB was set for the CPU backend: not met) | measured |
+| NPU tokens/s, busy host | 4,096 tokens: 2,018 to 2,151 (CPU 8 threads in the same job: 1,477 to 1,688); 512: 1,323 to 1,478 (CPU 1,403 to 1,597) | measured |
 
-Nothing was run on a GPU or an NPU.
+Nothing was run on a GPU. The NPU rows ran on one Strix Halo NPU; a second
+concurrent NPU user, a long soak and GPU and NPU work at once were not run.
 
 ## Use
 

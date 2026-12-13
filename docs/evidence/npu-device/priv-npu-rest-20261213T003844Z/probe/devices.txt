@@ -1,0 +1,7 @@
+/dev/accel:
+total 0
+crw-rw-rw- 1 nobody nogroup 261, 0 Dec 13 00:34 accel0
+
+/sys/class/accel:
+total 0
+lrwxrwxrwx 1 nobody nogroup 0 Dec 13 00:34 accel0 -> ../../devices/pci0000:00/0000:00:08.2/0000:c3:00.1/accel/accel0

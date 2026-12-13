@@ -1,11 +1,12 @@
 # Status
 
-Updated 2026-12-11. Evidence labels: **written** (code exists, not
+Updated 2026-12-13. Evidence labels: **written** (code exists, not
 compiled), **compiled**, **cpu-tested** (run on CPU, result observed),
 **reference-captured** (output of the official runtime recorded),
 **measured**, **emulated (format-level), not device** (NPU number formats
-computed on the CPU), **assumed**. Nothing here has run on a GPU or NPU; every run
-below was CPU-only under `the sandbox wrapper` with `HIP_VISIBLE_DEVICES`,
+computed on the CPU), **assumed**. Nothing here has run on a GPU. The NPU
+backend ran on a Strix Halo XDNA NPU on 2026-12-13 (section "NPU on the
+device"); every run in the sections before it was CPU-only under `the sandbox wrapper` with `HIP_VISIBLE_DEVICES`,
 `ROCR_VISIBLE_DEVICES` and `CUDA_VISIBLE_DEVICES` empty and a 12 GiB memory
 cap. Logs are in `docs/evidence/`.
 
@@ -132,7 +133,7 @@ build host has no XDNA device. One more label here: **emulated
 | Item | State | Evidence |
 | --- | --- | --- |
 | Gemm interface, host path | done | compiled: `gemm.hpp` with an emulated (`gemm_emulated.cpp`) and a device (`gemm_device.cpp`, Gufo `BfpGemm` / `Q8Gemm` through `<gufo/ext/experimental/npu.hpp>`) implementation under one host path (`npu_backend.cpp`); per layer one Run for q/k/v, one for o, one with up to 128 expert gate/up calls and one with up to 128 down calls |
-| Device implementation | compiled, not run | compiled in tree and through the deployed SDK; every `gufo::` symbol the module imports (18 in `gufo::npu`) is exported by the deployed `gufo` 0.41.0 binary (`nm`, measured). Never executed: no device |
+| Device implementation | measured on 2026-12-13 | compiled in tree and through the deployed SDK; every `gufo::` symbol the module imports (18 in `gufo::npu`) is exported by the deployed `gufo` 0.41.0 binary (`nm`, measured). Not executed in this package (no device); run on a Strix Halo NPU on 2026-12-13, section "NPU on the device" |
 | Provider switch | done | cpu-tested: `--npu` / `--privacy-filter-backend npu` start the NPU backend only after `gufo::npu::ProbeDevices()` (sysfs only) finds a device; here `gufo decide --npu` and `gufo serve decision --npu` exit 1 with "no AMD XDNA NPU on this machine (no amdxdna node under /sys/class/accel); run without --npu to use the CPU backend", and without `--npu` the CPU backend serves (decide, serve 200/400 paths) under `the sandbox wrapper` with the GPU variables empty |
 | Plan arithmetic | done | cpu-tested: `privacy_filter.npu_unit` from the committed safetensors header: 1,258,291,200 expert parameters; arenas bfp16 3.375 GiB of experts (over the 2 GiB BfpGemm limit: split into 2 x 4 layers, 4.92 GiB pinned), q8 2.17 GiB pinned, q8x2 3.25 GiB pinned (limit 4 GiB); even-routing Runs and dispatches at 128, 512 and 4,096 tokens (NPU-PLAN.md sections 3 and 5) |
 | Measured-routing plans | done | measured routing, plan arithmetic: `privacy_filter_eval --plan-stats` at windows of 128, 512 and 4,096 tokens: grouping turns 1,650 to 2,060 Runs per window into 32; BfpGemm 1,000 to 1,100 jobs per window, Q8Gemm 1,900 to 42,000 (NPU-PLAN.md section 5) |
@@ -209,6 +210,48 @@ serve smoke were not re-run: the module's numerics and request handling did
 not change (the module's source edits are comments only: the `provider.cpp`
 header and the `npu_plan.hpp` cite).
 
+## NPU on the device (2026-12-13)
+
+First runs of the NPU backend on an XDNA NPU: build-host (AMD Ryzen AI Max+
+395, Strix Halo), Linux 7.4.0-rc6 with `iommu=pt`, in-tree `amdxdna`
+driver, NPU firmware 1.1.2.65, `/dev/accel/accel0`; XRT as bundled with
+Gufo 0.41.0 (`gufo diagnose --section npu`: "XDNA NPU accel0 opens through
+XRT", "NPU Strix Halo"). Each run was one job of the host's device lock
+(one GPU or NPU job at a time), with unlimited locked memory, inside the
+sandbox wrapper; output directories are under `evidence/npu-device/`, named
+by the job and its UTC start. Weights: the Library copy of
+`openai/privacy-filter@7ffa9a04` over NFS. The host was shared with other
+jobs all night (I/O pressure about 90%, load from other sessions), so the
+timings below are **measured** on a busy host, not a quiet one.
+
+| Step | Build | Result | Label | Evidence |
+| --- | --- | --- | --- | --- |
+| N1 probe, bfp16 | `20735b9` | The device opened and both BfpGemm instances loaded (load 572 s with a cold page cache over a busy NFS share). Layer 0 ran (4 dispatches), then layer 1 stopped: `BfpGemm: instruction generation failed for 1 3 16 3 6 16 1474560 ...` | measured | `priv-npu-probe-20261213T000440Z/probe-bfp16.log` |
+| N1 probe, q8x2 | `20735b9` | Loaded in 13.2 s; the probe request returned the expected 3 spans (`private_person`, `private_phone`, `private_email`) | measured | `priv-npu-probe-20261213T000440Z/probe-q8x2.log` |
+| Cause of the bfp16 stop | - | The failing scalar list batches three down matrices 5 experts apart: stride `b_rep` 1,474,560 words. Gufo's BfpGemm `Plan` batches consecutive calls at any constant positive stride, but its dispatch generator accepts at most 2^20 words: calling `dispatch_generate` of `bfpgemm_dispatch.so` and `bfpgemm_s_dispatch.so` on the host (no device) generates for 1,048,576 and fails for 1,048,577, for batches of 2, 3 and 4. One 640 x 640 matrix is 294,912 words, so experts 4 or more apart cannot share a batch | measured (host-only, `tools`: the sweep is in the evidence directory) | `priv-npu-probe-20261213T000440Z/bfp_dispatch_sweep.{py,out}` |
+| Fix | `66ecda0` | `npu::BfpBatchSafeOrder`: each BfpGemm Run's calls ordered so that ascending neighbours stay within 2^20 words (pieces of close matrices, last piece first; BfpGemm never batches a descending pair). `privacy_filter.npu_unit` tests it, including the failing case | cpu-tested | `src/privacy_filter/npu_plan.cpp`, `tests/npu_unit_test.cpp` |
+| N1 probe, bfp16 | `66ecda0` | Loaded in 23.2 s (first NPU use of the job, weights in page cache); same 3 spans as q8x2; 34 BfpGemm dispatches for 8 layers; no `amdxdna` kernel message | measured | `priv-npu-rest-20261213T003844Z/probe/` |
+| Serve (evidence b), bfp16 | `66ecda0` module | `gufo decide` with the installed module: exit 0, 3 spans, 2.3 s including load, decision 74 ms. `tools/serve_smoke.sh`: `gufo serve decision` loaded in 1,963 ms and answered typed (83 ms) and redacted (31 ms) requests 200, empty text 200, unknown field, bad `output_mode` and missing `text` 400. RSS 8,181 MiB after load, peak 7.9 GiB (VmHWM) | measured | `priv-npu-rest-20261213T003844Z/serve/` |
+| N2 device test, bfp16 | `66ecda0` | Device against its CPU emulation on the 23 reference cases: layer 0 after the experts equal (max abs 0), logits within 9.5e-6; against the CPU FP32 backend max log-prob difference 6.28, argmax 2 of 7,529 tokens differ, spans of the five fixtures unchanged. The test then opened q8x2 in the same process and failed with `DRM_IOCTL_AMDXDNA_CREATE_BO` ENOSPC (ctest status 8); see the per-format runs below | measured | `priv-npu-rest-20261213T003844Z/device-test/` |
+| N3 frozen evaluation, bfp16 | `66ecda0` | All four sets ran on the device (545 rows, 300,425 tokens). Gate passes: no fixture span changed; recall -0.20 point on PII-Masking-300k and -0.29 on SPY against the FP32 run (gate: at most 0.5 lower); 98.97% of spans equal to FP32 on (b)+(c). Device and emulation agree on the fixtures and on every PII-Masking-300k count; on SPY the device changes one more row (20 against 19; 2,897 against 2,899 spans equal); on the adversarial set the spans agree and 805 against 706 token argmaxes differ from FP32. QUALITY.md section 8 | measured | `priv-npu-rest-20261213T003844Z/eval-bfp16/formats-npu.json` |
+| N4 tokens/s, bfp16 | `66ecda0` | 512 tokens: NPU 1,323 to 1,478 tokens/s, CPU (8 threads, same job) 1,403 to 1,597. 4,096 tokens: NPU 2,018 to 2,151, CPU 1,477 to 1,688. 128 tokens: NPU 738 to 948. Load 3.6 to 5.2 s. The NPU backend still runs attention, router and SwiGLU on 8 host threads | measured (busy host) | `priv-npu-rest-20261213T003844Z/speed-bfp16/speed-inner.log` |
+| N3 frozen evaluation, q8x2 | `66ecda0` | The fixtures ran (5 rows); SPY, PII-Masking-300k and the adversarial set each failed with `DRM_IOCTL_AMDXDNA_CREATE_BO` ENOSPC after 6, 23 and 31 rows. Q8Gemm caches one instruction buffer (an NPU buffer object) per distinct call list without eviction (`q8_gemm.cpp` `Stream`); grouped expert calls differ in nearly every window, so the device runs out of buffer space. Its `formats-npu.json` compares incomplete runs (`complete: false`) and is not a result | measured | `priv-npu-rest-20261213T003844Z/eval-q8x2/` |
+| N4 tokens/s, q8x2 | `66ecda0` | 512 tokens: 281 to 447 tokens/s; 4,096: 502 to 777; load 15.8 to 19.2 s | measured (busy host) | `priv-npu-rest-20261213T003844Z/speed-q8x2/speed-inner.log` |
+| Served format | `90274e6` | The provider serves bfp16 only; `--privacy-filter-npu-format` is removed. q8x2 and q8 stay in the library for the probe, the eval runner and the tests (`--number-format`) | written | `src/privacy_filter/provider.cpp`, `extension.json` |
+
+Memory (evidence c): the served process holds about 8 GiB resident: the
+memory-mapped BF16 weights (2.8 GB, prefaulted at load and still mapped)
+and the two BfpGemm arenas with their staging buffers (planned 5.29 GB
+pinned, NPU-PLAN.md section 3). Host `MemAvailable` fell by 4.9 GiB at load
+(serve log). The GPU's GTT counter stayed below 26 MB in every job: the NPU
+buffers do not count there. Not done: releasing the mapped expert tables
+after the upload, which would lower resident memory by about 2.5 GB.
+
+Device time: 586 s for the first probe job (most of it the cold bfp16
+load), 513 s for the probe, serve, device test, both evaluations and both
+benches at `66ecda0`. No amdgpu reset, timeout, page fault or `amdxdna`
+message in any job's kernel log.
+
 ## Observations
 
 - opf's own default (BF16 weights) differs from opf FP32 on 2 of 23 cases:
@@ -222,9 +265,15 @@ header and the `npu_plan.hpp` cite).
 
 ## Not done here
 
-- NPU backend on a device: compiled only. Probe, upload, numerics against
-  the emulation, the recall gate and tokens/s need an XDNA machine
-  (HARDWARE.md N1 to N4).
+- On the NPU: a second process using the NPU at the same time (N1's second
+  run), the 32,768-token bench, a long soak of the server (bfp16 has no
+  per-request cache, but its memory over hours is not measured), GPU and NPU
+  work at once, a quiet host, and releasing the mapped expert tables after
+  the upload (about 2.5 GB less resident memory).
+- Gufo upstream: BfpGemm's `Plan` could refuse batch strides above 2^20
+  words itself, and Q8Gemm's instruction cache needs a bound before Q8
+  experts can be served; this extension works around the first and does not
+  serve Q8.
 - CredData and non-English evaluation sets; the card's numbers are not
   re-measured.
 - Throughput on a quiet host, a tuned CPU kernel, and cold-cache
