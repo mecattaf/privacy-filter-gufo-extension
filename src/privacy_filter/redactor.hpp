@@ -13,6 +13,7 @@
 
 #include "backend.hpp"
 #include "decoding.hpp"
+#include "profile.hpp"
 #include "tokenizer.hpp"
 
 namespace privacy_filter {
@@ -78,6 +79,7 @@ private:
   Backend& backend_;
   std::size_t window_;
   std::size_t max_tokens_;
+  StageProfile* profile_ = nullptr;  // stage timers; null: off
 };
 
 }  // namespace privacy_filter

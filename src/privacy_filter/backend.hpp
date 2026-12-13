@@ -15,6 +15,8 @@
 #include <string_view>
 #include <vector>
 
+#include "profile.hpp"
+
 namespace privacy_filter {
 
 class ModelFiles;
@@ -74,6 +76,8 @@ struct NpuBackendOptions {
   NpuNumberFormat format = NpuNumberFormat::kBfp16;
   bool device = false;
   unsigned device_index = 0;
+  // Stage timers (profile.hpp); null: nothing is timed. Not owned.
+  StageProfile* profile = nullptr;
 };
 std::unique_ptr<Backend> CreateNpuBackend(const ModelFiles& model,
                                           const NpuBackendOptions& options);
