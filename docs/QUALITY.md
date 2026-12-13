@@ -57,7 +57,7 @@ windows) against `opf` @ `f7f00ca7` in FP32 on the CPU.
 | 5 | Q8 experts: span-recall drop on (b), changes on (a) | emulated only, section 6: q8 -0.07 point, q8x2 0; no fixture span changes in either. On the device q8x2 stopped with NPU buffer exhaustion after 6 to 31 rows (section 8) | <= 0.5 point; 0 | **pass, emulated only**; not served |
 | 3 (NPU) | Viterbi spans exact (b + c), bfp16 on the NPU device | 98.97% (section 8) | >= 99.9% | **not met**: gate 3 is the FP32 port's parity gate; bfp16 weights change near-tied spans by design, and the NPU is judged by the number-format gate in the next row (proposed in the brief, applied in section 6) |
 | format (NPU) | bfp16 on the NPU device: recall drop on (b) and (c), fixture spans | -0.20 / -0.29 point; 0 fixture span changes (section 8) | <= 0.5 point; 0 | **pass** (measured) |
-| 6 (NPU) | Service on the NPU: resident memory | peak 7.9 GiB (VmHWM), section 8 | < 4 GiB (set for the CPU backend) | **not met** (measured); reported, not relaxed |
+| 6 (NPU) | Service on the NPU: 8 concurrent = sequential; 131,072 characters; RSS | 24/24 equal; 200 in 18.9 s; peak RSS 8.30 GiB (section 8) | all equal; < 4 GiB (set for the CPU backend) | concurrency and long request **pass**; RSS **not met** (measured); reported, not relaxed |
 
 Per set:
 
@@ -375,12 +375,18 @@ still uses 8 CPU threads, so the NPU does not free the CPU. The CPU numbers
 here are below section 4's (2,520 to 2,640 tokens/s at 512 and 4,096) because
 the host was busier.
 
-Service on the NPU: `gufo serve decision` with the installed module loaded
-in 1,963 ms and answered typed and redacted requests in 83 and 31 ms; peak
-resident memory 7.9 GiB (VmHWM), against gate 6's 4 GiB, which was set for
-the CPU backend: the NPU backend adds the two BfpGemm arenas (planned 5.29
-GB pinned) to the 2.8 GB of mapped weights. Gate 6's resident-memory limit
-is **not met** on the NPU; it is reported here, not relaxed.
+Service on the NPU (gate 6, `tools/eval/service_check.sh` against the
+installed module of `90274e6`, no provider option): eight different short
+requests sent at once, three rounds, 24/24 answers identical to the same
+requests sent one at a time, all HTTP 200; one 131,072-character request
+answered 200 in 18.9 s with 3,551 spans (the CPU backend found 3,545: bfp16
+differences), server alive. Load 2.0 s; typed and redacted smoke requests
+83 and 31 ms. Peak resident memory 8.30 GiB (VmHWM) against gate 6's 4
+GiB, which was set for the CPU backend: the NPU backend adds the two
+BfpGemm arenas (planned 5.29 GB pinned) to the 2.8 GB of mapped weights.
+Gate 6's resident-memory limit is **not met** on the NPU; it is reported
+here, not relaxed. Evidence: `evidence/npu-device/priv-npu-dt-20261213T012203Z/service/`.
+**measured**
 
 q8x2 on the device: the probe and the five fixtures ran, then every larger
 set failed with `DRM_IOCTL_AMDXDNA_CREATE_BO` ENOSPC after 6 to 31 rows:

@@ -1,0 +1,10 @@
+{
+ "step": "priv-npu-dt",
+ "rc": 8,
+ "started": "2026-12-13T01:22:03Z",
+ "ended": "2026-12-13T01:57:10Z",
+ "peak_gtt": 25669632,
+ "min_avail_kib": 111132336,
+ "contention": false,
+ "note": "payload finished"
+}

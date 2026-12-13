@@ -238,6 +238,10 @@ timings below are **measured** on a busy host, not a quiet one.
 | N3 frozen evaluation, q8x2 | `66ecda0` | The fixtures ran (5 rows); SPY, PII-Masking-300k and the adversarial set each failed with `DRM_IOCTL_AMDXDNA_CREATE_BO` ENOSPC after 6, 23 and 31 rows. Q8Gemm caches one instruction buffer (an NPU buffer object) per distinct call list without eviction (`q8_gemm.cpp` `Stream`); grouped expert calls differ in nearly every window, so the device runs out of buffer space. Its `formats-npu.json` compares incomplete runs (`complete: false`) and is not a result | measured | `priv-npu-rest-20261213T003844Z/eval-q8x2/` |
 | N4 tokens/s, q8x2 | `66ecda0` | 512 tokens: 281 to 447 tokens/s; 4,096: 502 to 777; load 15.8 to 19.2 s | measured (busy host) | `priv-npu-rest-20261213T003844Z/speed-q8x2/speed-inner.log` |
 | Served format | `90274e6` | The provider serves bfp16 only; `--privacy-filter-npu-format` is removed. q8x2 and q8 stay in the library for the probe, the eval runner and the tests (`--number-format`) | written | `src/privacy_filter/provider.cpp`, `extension.json` |
+| N2 device test, one format per process | `90274e6` | bfp16: passed (same numbers as above, 14.6 s). q8x2 alone: failed with `DRM_IOCTL_AMDXDNA_CREATE_BO` ENOSPC within the 23 cases (Q8Gemm's instruction buffers, as in N3) | measured | `priv-npu-dt-20261213T012203Z/device-test-{bfp16,q8x2}/` |
+| Serve (evidence b), shipped default | `90274e6` module (digest `0351ce56a202`) | No provider option at all: `gufo decide` exit 0, 3 spans, 2.7 s including load; `tools/serve_smoke.sh`: `gufo serve decision` loaded in 2,003 ms, typed and redacted 200, empty 200, unknown field, bad `output_mode`, missing `text` 400; peak resident 8.0 GiB (VmHWM, 0.2 s sampler) | measured | `priv-npu-dt-20261213T012203Z/serve-default/` |
+| Gate 6 on the NPU (`tools/eval/service_check.sh`) | `90274e6` module | 8 different requests at once, three rounds: 24/24 answers equal to the sequential ones, all 200. One 131,072-character request: 200 in 18.9 s, 3,551 spans (CPU backend: 3,545), server alive. Peak resident memory 8.30 GiB: the script's 4 GiB limit (set for the CPU backend) fails, so its report says `pass: false`; everything else passes | measured | `priv-npu-dt-20261213T012203Z/service/service-report.json` |
+| CPU suite at this build | `90274e6` | `ctest -L cpu -LE 'gpu\|hip\|npu' -R '^privacy_filter\.'` with the model: 5/5 (`forward` 5.3 s, `npu_forward` 22.2 s at 16 threads) | cpu-tested | `priv-npu-dt-20261213T012203Z/ctest-cpu.log` |
 
 Memory (evidence c): the served process holds about 8 GiB resident: the
 memory-mapped BF16 weights (2.8 GB, prefaulted at load and still mapped)
@@ -249,8 +253,11 @@ after the upload, which would lower resident memory by about 2.5 GB.
 
 Device time: 586 s for the first probe job (most of it the cold bfp16
 load), 513 s for the probe, serve, device test, both evaluations and both
-benches at `66ecda0`. No amdgpu reset, timeout, page fault or `amdxdna`
-message in any job's kernel log.
+benches at `66ecda0`, 140 s for the per-format device tests, the default
+serve, the service check and the CPU suite at `90274e6`. No amdgpu reset,
+timeout, page fault or `amdxdna` message in any job's kernel log (the one
+line in `priv-npu-dt-.../kernel.txt` is another session's CPU test crashing
+while this job waited for the device lock).
 
 ## Observations
 

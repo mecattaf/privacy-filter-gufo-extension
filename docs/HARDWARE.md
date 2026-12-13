@@ -53,7 +53,7 @@ its dispatch generator takes at most 2^20 words (STATUS.md). Fixed in
 probe, `gufo decide` and `gufo serve decision` return the CPU backend's
 spans. q8x2 loaded in 13 s and answered as well. Load with the weights in
 page cache: 2.0 s in the served module, 3.6 to 5.2 s in the test build;
-resident memory of the served process about 8 GiB. Not run: N1 beside a
+resident memory of the served process 8.0 to 8.3 GiB. Not run: N1 beside a
 second NPU user.
 
 ## N2. One-layer numerics against the CPU and the emulation
@@ -79,8 +79,10 @@ least 99% (the test's own gates).
 Result (2026-12-13, measured): bfp16 layer 0 after the experts equals the
 emulation exactly, logits within 9.5e-6 over the 23 cases; argmax 2 of
 7,529 tokens differ from the CPU backend; the fixtures keep their spans.
-Run one format per process: a second format's device backend in the same
-process failed to allocate NPU buffers (ENOSPC).
+`privacy_filter.npu_device` passes with bfp16 (the default of
+`GUFO_PRIVACY_FILTER_NPU_FORMATS`). With q8x2, alone or after bfp16, it
+fails: NPU buffer allocation returns ENOSPC within the 23 cases (Q8Gemm's
+per-call-list instruction buffers, see N3).
 
 ## N3. Full parity and the recall gate
 

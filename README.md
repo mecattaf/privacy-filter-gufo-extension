@@ -56,7 +56,7 @@ backend (FP32), against `opf` FP32:
 | CPU throughput, shared host | 2,280 to 2,640 tokens/s with 8 threads, 3,060 to 3,710 with 16 | measured |
 | NPU number formats on the frozen evaluation, against the FP32 run | all three pass the proposed gate (recall at most 0.5 point lower, fixtures unchanged): bfp16 (default) 99.0% of spans equal, recall -0.20 / -0.22 point; q8x2 100% equal; q8 99.2% equal, -0.07 / 0 point | emulated (format-level), not device |
 | NPU backend (bfp16) on a Strix Halo NPU, frozen evaluation against the FP32 run | gate passes: no fixture span changed, recall -0.20 point (PII-Masking-300k) and -0.29 (SPY); 98.97% of spans equal to FP32 (gate 3's 99.9% is the FP32 port's gate and is not met by bfp16); device spans equal its CPU emulation's in 542 of 545 rows | measured |
-| NPU service | `gufo serve decision` loads in 2.0 s, answers in 31 to 83 ms; peak resident memory 7.9 GiB (gate 6's 4 GiB was set for the CPU backend: not met) | measured |
+| NPU service, 8 concurrent requests; one 131,072-character request | 24/24 answers equal to sequential ones; 200 in 18.9 s; load 2.0 s; peak resident memory 8.3 GiB (gate 6's 4 GiB was set for the CPU backend: not met) | measured |
 | NPU tokens/s, busy host | 4,096 tokens: 2,018 to 2,151 (CPU 8 threads in the same job: 1,477 to 1,688); 512: 1,323 to 1,478 (CPU 1,403 to 1,597) | measured |
 
 Nothing was run on a GPU. The NPU rows ran on one Strix Halo NPU; a second
