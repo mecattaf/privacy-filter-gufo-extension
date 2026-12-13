@@ -311,6 +311,45 @@ void TestPlan(const std::filesystem::path& fixtures, Value* report) {
 
 }  // namespace
 
+// BfpBatchSafeOrder: a permutation in which no ascending neighbour is
+// further above the one before than BfpGemm's batch stride limit. The case
+// that failed on the device: down matrices of experts e, e + 5, e + 10.
+void TestBfpBatchOrder() {
+  const std::uint64_t down = npu::BfpArenaBytes(640, 640) / 4;
+  Check(down == 294912, "one 640 x 640 bfp16 matrix is 294,912 arena words");
+  auto check = [&](const std::vector<int>& experts, const std::string& name) {
+    std::vector<std::uint64_t> offsets;
+    for (const int e : experts)
+      offsets.push_back(1000 + std::uint64_t(e) * down);
+    const auto order = npu::BfpBatchSafeOrder(offsets);
+    std::vector<bool> seen(offsets.size(), false);
+    bool permutation = order.size() == offsets.size();
+    for (const std::size_t i : order) {
+      permutation = permutation && i < offsets.size() && !seen[i];
+      if (i < offsets.size())
+        seen[i] = true;
+    }
+    Check(permutation, name + ": a permutation");
+    for (std::size_t j = 1; j < order.size(); ++j) {
+      const std::uint64_t a = offsets[order[j - 1]], b = offsets[order[j]];
+      Check(b <= a || b - a <= npu::kBfpMaxBatchStrideWords,
+            name + ": ascending neighbours within the stride limit");
+    }
+    return order;
+  };
+  check({0, 5, 10}, "experts 0, 5, 10");
+  check({3, 8, 13, 14, 15, 40, 41, 127}, "mixed gaps");
+  check({}, "no calls");
+  const auto close = check({0, 1, 2, 3, 6, 9}, "gaps of at most 3");
+  bool unchanged = true;
+  for (std::size_t j = 0; j < close.size(); ++j)
+    unchanged = unchanged && close[j] == j;
+  Check(unchanged, "gaps of at most 3 experts keep their ascending order (batchable)");
+  const auto order = check({0, 1, 2, 7, 8, 20}, "three pieces");
+  const std::vector<std::size_t> expected{5, 3, 4, 0, 1, 2};
+  Check(order == expected, "pieces run last first, each ascending");
+}
+
 int main(int argc, char** argv) {
   if (argc < 2) {
     std::fprintf(stderr, "usage: privacy_filter_npu_unit_test FIXTURES_DIR\n");
@@ -321,6 +360,7 @@ int main(int argc, char** argv) {
     TestRounding();
     TestQ8Block();
     TestBfpEncoder();
+    TestBfpBatchOrder();
     TestProducts(&report);
     TestPlan(argv[1], &report);
   } catch (const std::exception& e) {

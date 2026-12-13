@@ -171,6 +171,23 @@ ForwardPlan PlanForward(const ModelShapes& shapes, Format format,
                         bool grouped, BfpModeTracker* tracker);
 gufo::json::Value ToJson(const ForwardPlan& plan);
 
+// BfpGemm (bfp_gemm.cpp Plan, v0.41.0) batches consecutive calls whose
+// matrices lie at a constant positive arena stride, but its dispatch
+// generator accepts a batch stride of at most 2^20 words (the shim DMA step
+// field; measured on bfpgemm_dispatch.so and bfpgemm_s_dispatch.so: 1,048,576
+// generates, 1,048,577 fails), which Plan does not check. One 640 x 640
+// matrix is 294,912 words, so two experts' down matrices 4 or more uploads
+// apart cannot be batched.
+inline constexpr std::uint64_t kBfpMaxBatchStrideWords = std::uint64_t(1) << 20;
+
+// An order of calls with the given arena offsets (words) in which every
+// ascending neighbour is at most `max_stride` words above the one before:
+// offsets sorted, cut where neighbours are further apart, the pieces taken
+// last first (so from one piece to the next the offset descends, which
+// BfpGemm never batches). Returns indices into `offsets`.
+std::vector<std::size_t> BfpBatchSafeOrder(const std::vector<std::uint64_t>& offsets,
+                                           std::uint64_t max_stride = kBfpMaxBatchStrideWords);
+
 // Expert row counts of `tokens` tokens spread as evenly as possible over
 // min(experts, tokens * k) experts in every layer: a deterministic stand-in
 // when no routing was measured.

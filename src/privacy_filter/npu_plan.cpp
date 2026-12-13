@@ -580,4 +580,26 @@ std::vector<std::vector<std::uint32_t>> EvenRouting(const ModelShapes& s,
   return std::vector<std::vector<std::uint32_t>>(static_cast<std::size_t>(s.layers), layer);
 }
 
+std::vector<std::size_t> BfpBatchSafeOrder(const std::vector<std::uint64_t>& offsets,
+                                           std::uint64_t max_stride) {
+  std::vector<std::size_t> sorted(offsets.size());
+  for (std::size_t i = 0; i < sorted.size(); ++i)
+    sorted[i] = i;
+  std::stable_sort(sorted.begin(), sorted.end(), [&](std::size_t a, std::size_t b) {
+    return offsets[a] < offsets[b];
+  });
+  std::vector<std::size_t> starts;
+  for (std::size_t j = 0; j < sorted.size(); ++j)
+    if (j == 0 || offsets[sorted[j]] - offsets[sorted[j - 1]] > max_stride)
+      starts.push_back(j);
+  std::vector<std::size_t> order;
+  order.reserve(sorted.size());
+  for (std::size_t s = starts.size(); s-- > 0;) {
+    const std::size_t end = s + 1 < starts.size() ? starts[s + 1] : sorted.size();
+    for (std::size_t j = starts[s]; j < end; ++j)
+      order.push_back(sorted[j]);
+  }
+  return order;
+}
+
 }  // namespace privacy_filter::npu

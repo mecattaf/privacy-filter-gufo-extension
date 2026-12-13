@@ -6,8 +6,7 @@
 // uploaded as their programs expect, two-plane Q8 with x repeated) follows
 // gufo-org/lfm3-gufo-extension npu/dense.cpp at cd7b8514 (MIT).
 //
-// Written and compiled only: this code has not run on an NPU (the machine
-// it was built on has none). docs/HARDWARE.md lists the checks it needs.
+// Run on a Strix Halo XDNA NPU (docs/STATUS.md, "NPU on the device").
 #include <algorithm>
 #include <gufo/ext/experimental/npu.hpp>
 #include <map>
@@ -86,6 +85,12 @@ public:
             v.n, v.k,
             std::span<const std::uint16_t>(
                 data, static_cast<std::size_t>(v.n) * static_cast<std::size_t>(v.k)));
+        if (arena_words_.size() < bfp_.size())
+          arena_words_.resize(bfp_.size(), 0);
+        // Where BfpGemm placed it: matrices go back to back
+        // (bfp_gemm.cpp Impl::Upload), each BfpArenaBytes long.
+        m.arena_offset = arena_words_[m.instance];
+        arena_words_[m.instance] += npu::BfpArenaBytes(v.n, v.k) / 4;
       } else {
         m.planes = format_ == npu::Format::kQ8x2 ? 2 : 1;
         const npu::Q8Weights w =
@@ -117,6 +122,7 @@ private:
     int id = -1;
     int n = 0, k = 0;
     std::size_t instance = 0;
+    std::uint64_t arena_offset = 0;  // bfp16: words into its instance's arena
     int planes = 1;
     int codes = 0;  // Q8: k as uploaded (planes x padded inputs)
   };
@@ -127,17 +133,28 @@ private:
     return matrices_[static_cast<std::size_t>(id)];
   }
 
-  // One BfpGemm::Run per program instance, calls in their given order.
+  // One BfpGemm::Run per program instance. Each call writes only its own y,
+  // so the order is free: npu::BfpBatchSafeOrder keeps BfpGemm from
+  // batching matrices further apart than its dispatch generator accepts
+  // (npu_plan.hpp, kBfpMaxBatchStrideWords).
   void RunBfp(std::span<const GemmCall> calls) {
     std::vector<std::vector<gnpu::BfpGemm::Call>> per(bfp_.size());
+    std::vector<std::vector<std::uint64_t>> offsets(bfp_.size());
     for (const auto& c : calls) {
       const Matrix& m = Find(c.id);
       per[m.instance].push_back(
           gnpu::BfpGemm::Call{m.id, c.x, static_cast<int>(c.rows), c.y});
+      offsets[m.instance].push_back(m.arena_offset);
     }
-    for (std::size_t i = 0; i < per.size(); ++i)
-      if (!per[i].empty())
-        bfp_[i].Run(per[i]);
+    std::vector<gnpu::BfpGemm::Call> ordered;
+    for (std::size_t i = 0; i < per.size(); ++i) {
+      if (per[i].empty())
+        continue;
+      ordered.clear();
+      for (const std::size_t j : npu::BfpBatchSafeOrder(offsets[i]))
+        ordered.push_back(per[i][j]);
+      bfp_[i].Run(ordered);
+    }
   }
 
   // lfm3 npu/dense.cpp Dense::Run: x padded to 32 columns and repeated per
@@ -169,6 +186,7 @@ private:
   std::vector<gnpu::BfpGemm> bfp_;
   gnpu::Q8Gemm q8_;
   std::map<int, std::size_t> instance_of_layer_;
+  std::vector<std::uint64_t> arena_words_;  // bfp16: words uploaded per instance
   std::vector<Matrix> matrices_;
   GemmCounters counters_;
 };
