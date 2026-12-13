@@ -103,9 +103,10 @@ struct NpuBackendOptions {
   // cut into pieces of at most 128 rows, so that BfpGemm stays on its
   // 128-row program (bfpgemm_s).
   std::size_t small_band_max_tokens = 0;
-  // After the last upload, drop this process's pages of the memory-mapped
-  // expert tensors (gufo::platform::ReleaseMappedPages; the mapping stays
-  // valid). Not for the fp32 emulation, which reads them in place.
+  // As soon as a layer is uploaded, drop this process's pages of its
+  // memory-mapped expert tensors (gufo::platform::ReleaseMappedPages; the
+  // mapping stays valid), so loading holds at most one layer of them. Not for
+  // the fp32 emulation, which reads them in place.
   bool release_tables = true;
 };
 std::unique_ptr<Backend> CreateNpuBackend(const ModelFiles& model,

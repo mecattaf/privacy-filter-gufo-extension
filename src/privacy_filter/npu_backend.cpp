@@ -270,7 +270,6 @@ private:
     else
       score_bias_.assign(labels, 0.0f);
     const npu::LayerPacks packs = npu::PacksOf(ShapesOf(config_), pack_);
-    std::vector<std::pair<const void*, std::size_t>> expert_tables;
     layers_.resize(config_.layers);
     for (std::size_t l = 0; l < config_.layers; ++l) {
       const std::string p = "model.layers." + std::to_string(l) + ".";
@@ -313,8 +312,15 @@ private:
           model.Get(p + "mlp.experts.down_proj", Dtype::kBF16, {E, I, H});
       const std::uint16_t* gate_up = gate_up_tensor.bf16();
       const std::uint16_t* down = down_tensor.bf16();
-      expert_tables.emplace_back(gate_up, static_cast<std::size_t>(gate_up_tensor.bytes));
-      expert_tables.emplace_back(down, static_cast<std::size_t>(down_tensor.bytes));
+      // The layer's expert tables leave the resident set as soon as the layer
+      // is uploaded, so loading never holds more than one layer of them (the
+      // mapping stays valid; a later read faults the pages back in).
+      auto release_layer = [&] {
+        if (!release_tables)
+          return;
+        gufo::platform::ReleaseMappedPages(gate_up, static_cast<std::size_t>(gate_up_tensor.bytes));
+        gufo::platform::ReleaseMappedPages(down, static_cast<std::size_t>(down_tensor.bytes));
+      };
       std::vector<MatrixView> views;
       views.push_back({static_cast<int>(q + 2 * kv), static_cast<int>(H), qkv.data(), H, 1});
       views.push_back({static_cast<int>(H), static_cast<int>(q), o, q, 1});
@@ -333,6 +339,7 @@ private:
         layer.o = ids[1];
         layer.gate_up.assign(ids.begin() + 2, ids.begin() + 2 + static_cast<std::ptrdiff_t>(E));
         layer.down.assign(ids.begin() + 2 + static_cast<std::ptrdiff_t>(E), ids.end());
+        release_layer();
         continue;
       }
       const auto ids = gemm_->Upload(views, static_cast<int>(l));
@@ -352,10 +359,8 @@ private:
       const auto split = static_cast<std::ptrdiff_t>(packs.gate_up_packs);
       layer.gate_up.assign(pack_ids.begin(), pack_ids.begin() + split);
       layer.down.assign(pack_ids.begin() + split, pack_ids.end());
+      release_layer();
     }
-    if (release_tables)
-      for (const auto& [data, bytes] : expert_tables)
-        gufo::platform::ReleaseMappedPages(data, bytes);
     gate_up_members_ = static_cast<std::size_t>(packs.gate_up_members);
     down_members_ = static_cast<std::size_t>(packs.down_members);
   }

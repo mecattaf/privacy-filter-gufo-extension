@@ -142,26 +142,79 @@ ones the results are judged against.
 
 ## 4. Results, 0.1.0 next to 0.2.0
 
-| Measure | 0.1.0 | 0.2.0 | Label, kit directory |
-|---|---:|---:|---|
-| 128 tokens, ms | 135-174 | not run yet | |
-| 300 tokens, ms | about 230-260 (interpolated) | not run yet | |
-| 512 tokens, ms | 346-387 | not run yet | |
-| 4,096 tokens, ms | 1,900-2,030 | not run yet | |
-| tokens/s at 4,096 | | not run yet | |
-| served request p50 / p95, 300 tokens, ms | not measured | not run yet | |
-| requests/s and tokens/s, concurrency 1 and 4 | not measured | not run yet | |
-| resident serving (VmRSS), GiB | 8.30 | not run yet | |
-| locked memory (VmLck), GiB | 4.92 pinned (two arenas) | not run yet | |
-| BfpGemm instances / arena bytes | 2 / 3.65 GB | 1 / 1,632,632,832 B (computed, geometry 3x4x8) | |
-| host CPU ms per 1,000 tokens | not measured | not run yet | |
-| recall drop against FP32 (gate 0.5 point) | -0.20 / -0.22 (emulated bfp16) | not run yet | |
+### 4.1 Speed: 0.1.0 path against 0.2.0 in one job (the claim)
 
-What moved: rows whose spans differ between 0.2.0 and 0.1.0 on the device are
-listed in QUALITY.md (not run yet). The geometry, thread count and switches
-chosen by the sweep, with the measured medians that decided them: not run yet.
+Kit job `pfperf-ab-20261213T081222Z`: the baseline build (0.1.0 path) and the
+0.2.0 build with the sweep's choice (pack 3x4x8, 8 threads, epilogue,
+reference host kernels, no small band), one fresh process each, alternating,
+3 rounds x 5 timed runs (run 0 of each process left out): 12 runs per cell. The
+CPU lane was idle for the whole job (no `overlap` marker; 0 GiB of CPU-lane jobs
+at admission), so these are the quiet-host figures. Measured.
 
-### 4.1 CPU-side facts of 0.2.0 (cpu-tested; emulated Gemm, shared host, read the ratios)
+| Window | 0.1.0 path, ms | 0.2.0, ms | Speedup | Restated target (section 3) |
+|---|---:|---:|---:|---|
+| 128 tokens | 93.5 | 97.5 | 0.96 | 85 ms: **missed** |
+| 300 tokens | 203.5 | **118.5** | **1.72** | 120 ms: met |
+| 512 tokens | 240.5 | 158.0 | 1.52 | 160 ms: met |
+| 4,096 tokens | 1,447.5 | 917.5 | 1.58 | 1,000 ms: met (stretch 800 missed) |
+| tokens/s at 300 / 4,096 | 1,474 / 2,830 | 2,532 / 4,464 | | |
+| probe process VmRSS steady, GiB | 7.91 | 2.93 (3.29 after a 4,096-token window) | | 3.5: met |
+| probe process VmHWM (peak, during load), GiB | 7.91-8.14 | 5.31 | | |
+| process CPU ms per 1,000 tokens (128 / 300 / 512 / 4,096) | 1,419 / 1,820 / 1,632 / 1,534 | 1,270 / 1,340 / 1,419 / 1,458 | | half (about 850): **missed** |
+| load seconds (model already in the page cache) | 1.7-2.2 | 2.4-2.6 | | |
+| BfpGemm instances / expert arena | 2 / 2 x 1,826,095,104 B | 1 / 1,632,632,832 B | | |
+
+The 128-token window does not gain: with about 65 active experts per layer
+every pack is active, so 3x4x8 computes about as many tiles as 1x1x1 at kp 2,048
+instead of 1,024 (section 2 unit costs). The process CPU time falls 5-26%, not
+by half: attention stays on the host and BfpGemm's worker threads spin while the
+NPU runs.
+
+### 4.2 The sweep (choice of geometry, threads and switches)
+
+Kit job `pfperf-sweep-20261213T080543Z`, new build, one process per geometry
+and size, 5 timed runs, median of runs 1-4, 8 threads. **Measured under
+CPU-lane load** (`overlap`; a niced reference job used about 15 cores): host
+stages that the code change does not touch ran about 1.5 times slower than in
+the A/B job. The ratios between geometries decide; the absolute figures are not
+the claim (section 4.1 is).
+
+| Geometry | 128 | 300 | 512 | 4,096 | Expert arena | One instance | VmRSS / VmHWM GiB | Eligible |
+|---|---:|---:|---:|---:|---:|---|---|---|
+| 1x1x1 | 130 | 280 | 333 | 1,186 | 3.65 GB | no (2) | 5.56 / 7.90 | no |
+| 3x1x1 | 129 | 254 | 312 | 1,353 | 2.46 GB | no (2) | 4.46 / 6.80 | no |
+| 3x2x4 | 107 | 207 | 261 | 1,369 | 1,896,873,984 B | yes | 3.18 / 5.52 | yes |
+| **3x4x8** | 135 | **185** | 240 | 1,522 | 1,632,632,832 B | yes | 2.93 / 5.31 | yes, **chosen** |
+| 6x4x8 | 129 | 179 | 260 | 1,921 | 1,727,004,672 B | yes | 3.02 / 5.47 | no (4,096 more than 10% above the baseline 1,455) |
+
+(ms per window.) Rule (plan section 4): the lowest 300-token median among
+one-instance geometries whose 4,096-token median is at most 10% above the
+baseline (1,455 ms, `pfperf-profile-base`), within 3% the smaller arena. 6x4x8
+fails the 4,096 bound; 3x4x8 beats 3x2x4 at 300 tokens. All five geometries
+give the same logits checksum at 300 tokens (`796e28107406b13c`), which is also
+the 0.1.0 path's checksum on the device: the packed product reproduces the
+unpacked one on the NPU.
+
+Switches at 300 tokens with 3x4x8 (same job, median of runs 1-4):
+
+| Variant | ms | Decision rule | Result |
+|---|---:|---|---|
+| 8 threads (default) | 185 | smallest thread count within 10% of the best | 8 kept (2: 336, 4: 261) |
+| `--no-epilogue` (plain y path, slice on the host) | 396 | default unless the other is 10% faster | epilogue kept |
+| `--small-band-max-tokens 512` (calls cut to 128 rows) | 182 | same | 1.6% faster: off kept |
+| `--host-kernels fast` against `reference` | 182 / 181 | same, and only if the CPU rule allowed it | reference kept |
+| `--bench-batch 4` (four 300-token windows in one pass) | 464 per batch = 116 per window | measured only | 1.6x throughput; the provider does not batch in 0.2.0 |
+
+`--bench-batch 4` also checks on the device that one pass over four windows
+gives the same logits as four passes (yes). Every choice equals the compiled
+default, so no rebuild was needed: the measured build is the staged one.
+
+Why packed loses at 4,096 tokens: every routed row is computed against the
+whole pack (4 gate/up or 8 down experts' outputs), so the expert Gemms take
+259 + 238 ms against 170 + 93 ms at 1x1x1 in the same job; at short windows the
+saving of nearly empty tiles is larger than that cost.
+
+### 4.3 CPU-side facts of 0.2.0 (cpu-tested; emulated Gemm, shared host, read the ratios)
 
 | Host stage, ms at 300 / 4,096 tokens | 0.1.0 path | 0.2.0 |
 |---|---:|---:|
@@ -177,7 +230,7 @@ tokens (-3.2%, rule needs +15%) and 58.1 against 51.7 ms at 300 tokens (+11%).
 They stay off (QUALITY.md section 9). Packed layout, computed: arena
 1,632,632,832 B, one instance, about 2.3 GiB pinned with staging, about 700
 tiles per 300-token window (88 per layer) against 2,500 to 3,000.
-Device figures for all of these: not run yet.
+Device figures: sections 4.1 and 4.2.
 
 ## 5. Number format: bfp16 against q8 and q8x2
 
