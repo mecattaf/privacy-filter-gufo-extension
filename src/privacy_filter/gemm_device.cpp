@@ -238,7 +238,7 @@ private:
     staged_.clear();
     epilogues_.clear();
     std::size_t wide_rows = 0;
-    std::size_t kw_max = 0, nw_max = 0;
+    std::size_t kw_max = 0, nw_max = 0, k_member = 0;
     for (std::size_t i = 0; i < calls.size(); ++i) {
       const GemmCall& c = calls[i];
       const Matrix& m = Find(c.id);
@@ -247,19 +247,20 @@ private:
                                              : "member on a plain matrix");
       if (c.member && (m.k_slots > 1 || m.o_slots > 1)) {
         const std::size_t kw = static_cast<std::size_t>(m.k * m.k_slots);
-        if (kw_max && kw != kw_max)
+        if (kw_max && (kw != kw_max || static_cast<std::size_t>(m.k) != k_member))
           throw std::invalid_argument(
-              "privacy-filter NPU: the packs of one Run must share their K width");
+              "privacy-filter NPU: the packs of one Run must share their K slots");
         staged_.push_back({i, &m, wide_rows});
         wide_rows += c.rows;
         kw_max = kw;
+        k_member = static_cast<std::size_t>(m.k);
         nw_max = std::max(nw_max, static_cast<std::size_t>(m.n * m.o_slots));
       }
     }
     y_stride_ = nw_max;
     if (!staged_.empty()) {
       const auto t0 = timing_ ? Clock::now() : Clock::time_point{};
-      StageRows(calls, wide_rows, kw_max);
+      StageRows(calls, wide_rows, kw_max, k_member);
       if (!epilogue_ && wide_y_.size() < wide_rows * nw_max)
         wide_y_.resize(wide_rows * nw_max);
       if (timing_)
@@ -304,13 +305,16 @@ private:
 
   // Wide rows of the staged calls: row r of a call goes to workspace row
   // row0 + r, zero except the member's K slot. The staged calls share one
-  // K width (kw_stride_), so a workspace row keeps its layout across Runs;
-  // wide_slot_ remembers which slot each workspace row holds, so only a
-  // slot that an earlier use wrote and this one does not is zeroed.
-  void StageRows(std::span<const GemmCall> calls, std::size_t rows, std::size_t kw) {
-    if (kw != kw_stride_) {
-      // Another K width: start the workspace afresh.
+  // slot layout (kw_stride_ floats a row, k_slot_ floats a slot), so a
+  // workspace row keeps its layout across Runs; wide_slot_ remembers which
+  // slot each workspace row holds, so only a slot that an earlier use wrote
+  // and this one does not is zeroed.
+  void StageRows(std::span<const GemmCall> calls, std::size_t rows, std::size_t kw,
+                 std::size_t k_member) {
+    if (kw != kw_stride_ || k_member != k_slot_) {
+      // Another slot layout: start the workspace afresh.
       kw_stride_ = kw;
+      k_slot_ = k_member;
       wide_x_.assign(rows * kw, 0.0f);
       wide_slot_.assign(rows, kClean);
     } else if (wide_slot_.size() < rows) {
@@ -428,6 +432,7 @@ private:
   std::vector<float> wide_x_, wide_y_;
   std::vector<std::uint8_t> wide_slot_;  // per workspace row: slot held
   std::size_t kw_stride_ = 0;  // floats per wide x row
+  std::size_t k_slot_ = 0;     // floats per K slot of a wide x row
   std::size_t y_stride_ = 0;   // floats per wide y row (epilogue off)
 };
 

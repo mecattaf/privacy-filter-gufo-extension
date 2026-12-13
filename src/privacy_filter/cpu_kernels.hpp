@@ -93,8 +93,9 @@ void ClampedSwigluFast(const float* h, std::size_t rows, std::size_t width,
 // and bit operations, in a fixed order, compiled without contraction
 // (-ffp-contract=off): the same result on every x86-64 clone, scalar or
 // vector, and on any thread count. Maximum relative error against exp in
-// double precision: below 2.5e-7 (about 2 float ulp) for x in
-// [-87.3, 88.7], measured by privacy_filter.unit over 2^24 values. Outside
+// double precision: 8.1e-8 (under one float ulp) over 2^24 values evenly
+// spread on [-87.33, 88.72], measured by privacy_filter.unit, which holds
+// it below 2.5e-7. Outside
 // that range: 0 below -87.33654 (where exp(x) < 1.2e-38, the smallest
 // normal float), +inf above 88.72283; NaN stays NaN.
 void ExpFast(const float* x, float* y, std::size_t n);
