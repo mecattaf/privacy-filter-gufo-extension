@@ -142,6 +142,13 @@
         "testing"
       ],
       "role": "test"
+    },
+    "privacy_filter_npu_microbench": {
+      "requires": [
+        "linux",
+        "testing"
+      ],
+      "role": "test"
     }
   },
   "tests": [
