@@ -301,14 +301,37 @@ int main(int argc, char** argv) {
     }
     auto run = [&](const std::string& t) {
       std::printf("%s\n", redactor.Redact(t, {}).dump().c_str());
+      std::fflush(stdout);
     };
     if (have_text) run(text);
     if (!jsonl.empty()) {
       std::ifstream input(jsonl);
+      if (!input)
+        throw std::invalid_argument("cannot read " + jsonl);
       std::string line;
-      while (std::getline(input, line))
-        if (!line.empty())
-          run(gufo::json::parse(line).find("text")->str());
+      std::size_t number = 0;
+      while (std::getline(input, line)) {
+        ++number;
+        if (line.empty())
+          continue;
+        // {"text": T}, or {"repeat": {"text": T, "count": N}} for T repeated
+        // N times (the long-window case of the reference set).
+        const auto item = gufo::json::parse(line);
+        const auto* t = item.find("text");
+        const auto* repeat = item.find("repeat");
+        if (t && t->is_string()) {
+          run(t->str());
+        } else if (repeat && repeat->find("text") && repeat->find("text")->is_string() &&
+                   repeat->member_size("count") > 0) {
+          std::string expanded;
+          for (std::size_t i = 0; i < repeat->member_size("count"); ++i)
+            expanded += repeat->member_str("text");
+          run(expanded);
+        } else {
+          throw std::invalid_argument(jsonl + " line " + std::to_string(number) +
+                                      ": no \"text\" string and no \"repeat\" object");
+        }
+      }
     }
   } catch (const std::exception& e) {
     std::fprintf(stderr, "error: %s\n", e.what());
