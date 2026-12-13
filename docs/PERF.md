@@ -30,59 +30,115 @@ assumed / not run.
 
 ## 2. Baseline profile (0.1.0 path with stage timers)
 
-Milliseconds per window, median of 5 runs. Gemm rows are NPU time including
-pack and unpack on the host; host rows are CPU time. Cells empty: not run yet
-(kit step `pfperf-profile-base`).
+Measured on the device, kit job `pfperf-profile-base-20261213T080129Z` (build
+`pfperf-base`, the 0.1.0 code at bc4c74a with stage timers only; bfp16, two
+BfpGemm instances, 8 host threads). Milliseconds per window, median of runs 1-4
+(run 0 is the process's warm-up). Gemm rows are the NPU dispatch including the
+host's pack and unpack; the other rows are host CPU time. The job overlapped
+CPU-lane jobs (`overlap` marker; CPU-lane jobs held up to 73 GiB and the load
+average was about 30): read the ratios, not the last digit. A quiet-host rerun
+was not obtained (the CPU lane stayed busy).
 
 | Stage | 128 tokens | 300 tokens | 512 tokens | 4,096 tokens |
 |---|---:|---:|---:|---:|
-| tokenize | | | | |
-| embed | | | | |
-| attn_norm | | | | |
-| qkv_gemm | | | | |
-| qkv_bias_rope | | | | |
-| attention | | | | |
-| o_gemm | | | | |
-| o_residual | | | | |
-| mlp_norm | | | | |
-| router_topk | | | | |
-| expert_gather | | | | |
-| gate_up_gemm | | | | |
-| bias_swiglu | | | | |
-| down_gemm | | | | |
-| down_scatter | | | | |
-| weighted_sum | | | | |
-| final_head | | | | |
-| viterbi | | | | |
-| spans_json | | | | |
-| **window total (wall)** | | | | |
-| NPU dispatches per layer (expert Runs) | | | | |
-| jobs / tiles per window | | | | |
-| pack / NPU / unpack ms (Gufo profile) | | | | |
-| process CPU ms per 1,000 tokens | | | | |
-| resident (VmRSS / VmHWM / VmLck) | | | | |
+| embed | 0.02 | 0.01 | 0.03 | 0.10 |
+| attn_norm | 0.37 | 0.33 | 0.47 | 3.89 |
+| qkv_gemm | 6.43 | 7.26 | 7.38 | 20.05 |
+| qkv_bias_rope | 0.87 | 1.14 | 1.64 | 11.85 |
+| attention | 13.34 | 34.03 | 57.64 | 561.52 |
+| o_gemm | 1.50 | 2.08 | 2.35 | 10.28 |
+| o_residual | 0.23 | 0.32 | 0.48 | 2.88 |
+| mlp_norm | 0.17 | 0.25 | 0.38 | 2.85 |
+| router_topk | 0.72 | 1.19 | 1.88 | 14.50 |
+| expert_gather | 0.70 | 1.72 | 4.98 | 214.33 |
+| gate_up_gemm | 42.98 | 87.61 | 87.37 | 122.40 |
+| bias_swiglu | 3.23 | 5.34 | 7.33 | 57.38 |
+| down_gemm | 22.78 | 47.32 | 46.90 | 70.89 |
+| down_scatter | 0.48 | 0.60 | 1.07 | 11.92 |
+| weighted_sum | 1.21 | 1.04 | 1.60 | 119.90 |
+| final_head | 0.18 | 0.16 | 0.27 | 2.36 |
+| Gemm stages (NPU incl. pack/unpack) | 73.7 | 144.3 | 144.0 | 223.6 |
+| host stages | 21.5 | 46.2 | 77.8 | 1,003.5 |
+| untimed rest (allocation, page faults) | 2.9 | 5.1 | 7.3 | 228.0 |
+| **window wall, median** | **98.1** | **195.5** | **229.1** | **1,455.1** |
+| tokens/s | 1,304 | 1,535 | 2,235 | 2,815 |
+| process CPU ms per 1,000 tokens | 1,610 | 1,793 | 1,546 | 1,630 |
+| expert Gemm Runs / calls per window | 8 / 1,036 | 8 / 1,108 | 8 / 1,074 | 8 / 1,088 |
+| Gufo dispatches per window (`GUFO_NPU_PROFILE`) | 32.6 | 54.0 | 54.0 | 56.0 |
+| pack / NPU / unpack ms per window (`GUFO_NPU_PROFILE`) | 10.6 / 95.3 / 12.0 | 25.0 / 160.2 / 28.1 | 28.3 / 158.1 / 32.3 | 129.2 / 215.4 / 143.9 |
+| VmRSS / VmHWM / VmLck, GiB (probe process) | 7.91 / 7.91 / 0 | 7.91 / 7.91 / 0 | 7.91 / 7.91 / 0 | 7.91 / 8.14 / 0 |
 
-Host-stage share of the 4,096-token window (read from the 0.1.0 profile line:
-about three quarters of the time outside BfpGemm): to be confirmed here.
+Tokenize, Viterbi and span building (`--bench-text`, one 321-token text through
+the whole redactor): 0.42, 0.15 and 0.09 ms. The Gufo profile columns come from
+separate runs with `GUFO_NPU_PROFILE=1`, which slows the window (300 tokens:
+about 290 ms instead of 195; 4,096 tokens: 3-5 s): use them for the split, not
+for the total. VmLck is 0: the BfpGemm arenas are driver buffer objects, not
+mlocked pages, so the pinned figure of 0.1.0 (4.92 GiB) is computed, not seen
+in VmLck.
 
-Unit costs (kit step `pfperf-profile-base`, `microbench.json`): tile time at
-padded K 1,024 / 2,048 / 4,096, at 128- and 512-row bands, batched against
-unbatched 1,024-output matrices, Q8 job time. Not run yet.
+What the profile says (measured):
+- **Short windows are NPU-bound.** At 128-512 tokens the expert Gemms are 66-74%
+  of the window and the NPU itself is busy 95-160 ms per window (Gufo profile).
+  Per tile of the real model at 300 tokens: 87.6 ms / 1,108 gate/up tiles (554
+  expert calls, 2 tiles each at kp 1,024) = 79 us, 47.3 ms / 554 down tiles (kp
+  2,048) = 85 us, pack and unpack included.
+- **Long windows are host-bound.** At 4,096 tokens the host stages and the untimed
+  rest are 1,231 ms of 1,455 (85%): attention 562, expert_gather 214, weighted_sum
+  120, allocation and page faults 228. The NPU is busy 215 ms.
+- Host CPU: about 1.6 s of process CPU per 1,000 tokens at every size (8 threads).
 
-## 3. Targets (provisional, from the 0.1.0 figures; restated from section 2 before the optimised runs)
+Unit costs without a model (same job, `microbench.json`; median of 20 Runs after
+5 warm-up Runs; a tile is one 1,024-output group at the padded K of the matrix):
 
-| Window | 0.1.0 (measured, busy host) | Target 0.2.0 | Stretch |
+| Matrix (n x k), layout | 8 rows | 128 rows | 512 rows | 1,536 rows |
+|---|---:|---:|---:|---:|
+| 1,024 x 1,024, same matrix | 58 | 68 | 210 | 134 |
+| 1,024 x 1,024, constant stride (batchable) | 36 | 50 | 220 | 136 |
+| 2,048 x 1,024, distinct | 43 | 49 | 129 | 120 |
+| 1,024 x 2,048, same matrix | 101 | 157 | 379 | 386 |
+| 1,024 x 2,048, constant stride | 78 | 140 | 438 | 414 |
+| 5,120 x 2,048 (pack 3x4x8 shape), distinct | 89 | 76 | 148 | 149 |
+| 5,120 x 4,096 (pack 6x4x8 shape), distinct | 107 | 121 | 230 | 231 |
+
+(us per tile, 32 calls per Run; 8 and 128 rows run on BfpGemm's 128-row program,
+512 and 1,536 rows on the 512-row program.)
+
+| Q8Gemm (n x codes) | us per job, 8 / 16 / 64 rows (32 calls) |
+|---|---:|
+| 1,280 x 640 | 93 / 143 / 133 |
+| 1,280 x 1,280 | 133 / 139 / 182 |
+| 640 x 640 | 89 / 170 / 135 |
+| 640 x 1,280 | 129 / 128 / 120 |
+
+No ENOSPC in the microbench: each of its 36 Q8 cases repeats one fixed call list.
+A Run of one 1,024 x 1,024 call costs 0.13-0.29 ms (fixed dispatch cost); 32
+calls in one Run bring the 128-row tile to 36-68 us. A 5,120 x 2,048 pack tile
+costs 76-89 us on the 128-row program (148 us on the 512-row one) and holds the
+outputs of 4 or 8 experts at once.
+
+## 3. Targets, restated from the baseline (before the optimised runs)
+
+Floor of the packed layout (computed from the measurements above): geometry
+3x4x8 needs about 700 tiles per 300-token window (88 per layer). At 76-89 us per
+tile (128-row program) that is 53-62 ms; at 148 us (512-row program, which
+BfpGemm uses once any call of a Run has more than 128 rows) 104 ms. Add the qkv/o
+Gemms (9 ms) and the host stages (46 ms on the 0.1.0 path, less with the host
+fixes): **the floor at 300 tokens is about 100 ms with the small-band switch and
+about 150 ms without it**. The plan's 80 ms target is below that floor and is
+withdrawn.
+
+| Window | 0.1.0 path (measured, this host, `pfperf-profile-base`) | Target 0.2.0 (restated) | Stretch |
 |---|---:|---:|---:|
-| 128 tokens | 135-174 ms | 60 ms | 40 ms |
-| 300 tokens ("short message") | about 230-260 ms (interpolated) | **80 ms** | 50 ms |
-| 512 tokens | 346-387 ms | 130 ms | 90 ms |
-| 4,096 tokens | 1.90-2.03 s | 1.0 s | 0.7 s |
-| Resident, serving | 8.30 GiB | 3.5 GiB | 3.0 GiB |
-| Host CPU time per 1,000 tokens | not measured | half of the baseline profile's figure | - |
+| 128 tokens | 98 ms | 85 ms | 70 ms |
+| 300 tokens ("short message") | 196 ms | **120 ms** | 100 ms |
+| 512 tokens | 229 ms | 160 ms | 140 ms |
+| 4,096 tokens | 1,455 ms | 1,000 ms | 800 ms |
+| Resident (probe process) | 7.91 GiB | 3.5 GiB | 3.0 GiB |
+| Process CPU per 1,000 tokens | 1,546-1,793 ms | 850 ms (half) | - |
 
-If the 300-token target is missed, the result states the measured floor (packed
-tiles per window x measured tile time, the time to stream the expert weights
-once) and the Gufo change that would lift it (draft issue C).
+The plan's provisional targets (from the busy-host 0.1.0 figures: 60 / 80 / 130 /
+1,000 ms) are kept in the plan for the record; the restated ones above are the
+ones the results are judged against.
 
 ## 4. Results, 0.1.0 next to 0.2.0
 
