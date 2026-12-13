@@ -35,7 +35,8 @@ most 0.5 point below FP32, fixtures unchanged): bfp16, the default, loses
 On the NPU itself (section 8, **measured**), the served bfp16 backend
 passes the same gate on all four frozen sets: no fixture span changes,
 recall 0.20 point lower on PII-Masking-300k and 0.29 lower on SPY, and its
-spans equal the CPU emulation's except in one SPY row. q8x2 could not finish
+spans equal the CPU emulation's in 542 of 545 rows (3 URL spans in 2 SPY rows,
+one adversarial row split differently). q8x2 could not finish
 the evaluation on the device (the NPU ran out of buffer space) and is not
 served.
 
@@ -341,12 +342,15 @@ the five opf fixtures. Spans equal to FP32 on (b)+(c): 98.97% on the device,
 gate and is not met by bfp16 on the device or in the emulation; the number
 format is judged by the gate above, as in section 6.
 
-Device against emulation: equal in every count on the fixtures and on
-PII-Masking-300k (also 32 argmax differences each); on SPY the device
-changes one more row (one gold span fewer found: -0.29 against -0.22 point
-of recall) and differs from FP32 at 134 tokens against 133; on the
-adversarial set the spans and changed rows agree and the device differs
-from FP32 at 805 tokens against 706. The device test
+Device against emulation, row by row
+(`eval-bfp16/device_vs_emulated.out`): spans and Viterbi labels identical
+in all 5 fixtures and all 300 PII-Masking-300k rows; on SPY they differ in
+2 of 200 rows, where the emulation finds 3 `private_url` spans the device
+does not (one of them a gold span: recall -0.29 against -0.22 point); on
+the adversarial set in 1 of 40 rows (`adv-over-4096-mixed`: two
+account-number spans split at different places, same characters covered).
+Argmax differences from FP32: 32 and 32 (PII-Masking-300k), 134 and 133
+(SPY), 805 and 706 (adversarial), device and emulation. The device test
 (`privacy_filter.npu_device`, 23 reference cases) found layer 0 after the
 experts equal to the emulation (max abs 0) and the logits within 9.5e-6,
 so the device arithmetic matches the emulation's model to float rounding

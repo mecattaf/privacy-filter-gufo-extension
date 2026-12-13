@@ -105,7 +105,7 @@ changes they cause instead).
 
 Result (2026-12-13, measured): bfp16 passes: recall -0.20 point on
 PII-Masking-300k and -0.29 on SPY, no fixture span change; the device run
-equals the emulated run except one SPY row (QUALITY.md section 8). q8x2
+equals the emulated run in 542 of 545 rows (QUALITY.md section 8). q8x2
 could not finish: from the second set on, NPU buffer allocation failed
 (ENOSPC) after 6 to 31 rows, because Q8Gemm keeps an instruction buffer per
 distinct call list; it is not served.
