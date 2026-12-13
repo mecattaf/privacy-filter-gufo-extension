@@ -8,7 +8,7 @@
 # `gufo serve decision --npu` must fail with the provider's message. Development tool, not part of
 # the module.
 #
-#   [EXTRA_ARGS='--privacy-filter-npu-format q8x2'] tools/serve_smoke.sh GUFO MODEL_DIR OUT_DIR [PORT]
+#   [EXTRA_ARGS='--privacy-filter-threads 8'] tools/serve_smoke.sh GUFO MODEL_DIR OUT_DIR [PORT]
 #
 # Run it with GUFO_EXTENSIONS_DIR naming the store the module is installed in.
 set -euo pipefail

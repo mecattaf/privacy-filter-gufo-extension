@@ -23,17 +23,14 @@ namespace privacy_filter {
 namespace {
 
 constexpr std::size_t kDefaultWindow = 4096;
-// The NPU number format, chosen from the emulated frozen evaluation
-// (docs/QUALITY.md section 6).
-constexpr const char* kDefaultNpuFormat = "bfp16";
-
-NpuNumberFormat ParseNpuFormat(const std::string& name) {
-  const auto format = ParseNpuNumberFormat(name);
-  if (!format || *format == NpuNumberFormat::kFp32)
-    throw std::invalid_argument(
-        "--privacy-filter-npu-format must be bfp16, q8x2 or q8");
-  return *format;
-}
+// The provider serves the NPU backend in bfp16 (Gufo's BfpGemm), the format
+// measured on a Strix Halo NPU against the CPU emulation and the FP32
+// reference (docs/QUALITY.md section 8). The Q8 formats stay in the library
+// for the tools and tests but are not served: Gufo 0.41.0's Q8Gemm keeps one
+// NPU instruction buffer per distinct call list, and on the device the
+// frozen evaluation ran out of NPU buffer space (DRM_IOCTL_AMDXDNA_CREATE_BO,
+// ENOSPC) after 6 to 31 requests (docs/STATUS.md, "NPU on the device").
+constexpr NpuNumberFormat kServedNpuFormat = NpuNumberFormat::kBfp16;
 
 class Runner final : public gufo::ext::DecisionRunner {
 public:
@@ -60,18 +57,13 @@ public:
         throw std::invalid_argument("--privacy-filter-threads must be 1..256");
       host_threads = static_cast<std::size_t>(*value);
     }
-    std::string format = kDefaultNpuFormat;
-    if (const auto* value =
-            FindOption<std::string>(parsed, "--privacy-filter-npu-format"))
-      format = *value;
-    const NpuNumberFormat npu_format = ParseNpuFormat(format);
     if (tokenizer_.vocab_size() > files_.config().vocab)
       throw std::invalid_argument(
           "privacy-filter tokenizer is larger than the embedding table");
     NpuBackendOptions npu;
     if (host_threads != 0) npu.threads = host_threads;
     npu.max_window = window;
-    npu.format = npu_format;
+    npu.format = kServedNpuFormat;
     npu.device = true;
     // The NPU path exists only where the kernel driver exposes an XDNA
     // node (sysfs only: nothing is opened to find out).

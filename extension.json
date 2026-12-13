@@ -60,18 +60,6 @@
         "privacy-filter"
       ],
       "help": "tokens per forward window (default 4096, the reference runtime's CPU window)"
-    },
-    {
-      "name": "--privacy-filter-npu-format",
-      "type": "string",
-      "commands": [
-        "decide",
-        "serve decision"
-      ],
-      "providers": [
-        "privacy-filter"
-      ],
-      "help": "NPU weight format: bfp16 (default; BfpGemm), q8x2 or q8 (Q8Gemm); see docs/QUALITY.md section 6"
     }
   ],
   "models": [

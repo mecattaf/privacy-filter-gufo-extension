@@ -92,7 +92,8 @@ Options for `gufo decide` and `gufo serve decision`:
 | `--privacy-filter-window N` | 4096 | Tokens per forward window (opf's CPU default). Text is split into non-overlapping windows exactly as opf does. |
 | `--privacy-filter-threads N` | min(8, hardware threads) | Host threads for the parts that stay off the NPU. |
 | `--npu` | on | Serve on the AMD XDNA NPU. This is the only served backend, so the flag changes nothing; the provider fails at start, with a message, on a machine without an NPU. |
-| `--privacy-filter-npu-format` | `bfp16` | NPU weight format: `bfp16` (BfpGemm), `q8x2` or `q8` (Q8Gemm); QUALITY.md section 6. |
+
+The NPU weights are bfp16 (Gufo's BfpGemm). The Q8 formats (`q8x2`, `q8`) remain in the library for `privacy_filter_probe` and `privacy_filter_eval` (`--number-format`) but are not served: with Gufo 0.41.0 they run out of NPU buffer space after a few dozen requests (docs/STATUS.md, "NPU on the device").
 
 ## Build and test
 
