@@ -7,7 +7,8 @@
 //       [--log-probs OUT.f32] [--router-stats OUT.json]
 //       [--router-choices OUT.jsonl] [--plan-stats OUT.json] [--tokenize-only]
 //       [--backend cpu|npu-emulated|npu] [--number-format fp32|q8|q8x2|bfp16]
-//       [--threads N] [--window N]
+//       [--threads N] [--window N] [--pack KxGxD] [--no-epilogue]
+//       [--host-kernels reference|fast] [--small-band-max-tokens N]
 //
 // Every input line is {"id": ..., "text": ...}. Each output line has id,
 // tokens, ids, labels (Viterbi), result (the Redact JSON), lp_offset (float
@@ -23,6 +24,12 @@
 // NPU plan arithmetic (npu_plan.hpp): Runs, dispatches and padded rows per
 // window for BfpGemm and Q8Gemm, grouped and one Run per expert product,
 // aggregated by window length.
+//
+// --pack, --no-epilogue, --host-kernels and --small-band-max-tokens set the
+// NPU backend's options (NpuBackendOptions; tools and tests only, never the
+// manifest); --pack defaults to 3x4x8, and to 1x1x1 for q8 and q8x2. The
+// plan statistics also replay the windows through the packed geometries
+// of docs/NPU-PLAN.md (bfp16 only).
 //
 // Backends and number formats: cpu/fp32 (the CPU backend) and npu-emulated
 // with fp32, q8, q8x2 or bfp16 (the NPU backend's host path over the CPU
@@ -55,11 +62,19 @@ using gufo::json::Value;
 
 namespace {
 
+// NPU backend options from the command line.
+struct NpuFlags {
+  std::string pack;
+  bool epilogue = true;
+  std::string host_kernels = "reference";
+  std::size_t small_band = 0;
+};
+
 std::unique_ptr<pf::Backend> MakeBackend(const std::string& backend,
                                          const std::string& format,
                                          const pf::ModelFiles& files,
                                          std::size_t threads,
-                                         std::size_t window) {
+                                         std::size_t window, const NpuFlags& flags) {
   if (backend == "cpu" && format == "fp32")
     return pf::CreateCpuBackend(files, {.threads = threads, .max_window = window});
   if (backend == "npu-emulated" || backend == "npu") {
@@ -71,6 +86,20 @@ std::unique_ptr<pf::Backend> MakeBackend(const std::string& backend,
     options.max_window = window;
     options.format = *parsed;
     options.device = backend == "npu";
+    if (!flags.pack.empty()) {
+      const auto g = pf::npu::ParsePackGeometry(flags.pack);
+      if (!g)
+        throw std::invalid_argument("--pack: expected KxGxD (e.g. 3x4x8), got " + flags.pack);
+      options.pack = *g;
+    } else if (*parsed == pf::NpuNumberFormat::kQ8 || *parsed == pf::NpuNumberFormat::kQ8x2) {
+      options.pack = pf::npu::PackGeometry{};
+    }
+    options.epilogue = flags.epilogue;
+    const auto hk = pf::ParseNpuHostKernels(flags.host_kernels);
+    if (!hk)
+      throw std::invalid_argument("--host-kernels must be reference or fast");
+    options.host_kernels = *hk;
+    options.small_band_max_tokens = flags.small_band;
     if (options.device && !pf::NpuDevicePresent())
       throw std::invalid_argument("--backend npu: no AMD XDNA NPU on this machine");
     return pf::CreateNpuBackend(files, options);
@@ -184,19 +213,30 @@ public:
   // program's does across Runs.
   Value PlanStats(const pf::npu::ModelShapes& shapes) const {
     struct Variant {
-      const char* name;
+      std::string name;
       pf::npu::Format format;
       pf::npu::Program program;
       bool grouped;
       pf::npu::BfpModeTracker tracker;
+      pf::npu::ForwardPlanOptions options;
     };
     std::vector<Variant> variants{
-        {"bfp16_grouped", pf::npu::Format::kBfp16, pf::npu::Program::kBfp, true, {}},
-        {"bfp16_per_expert", pf::npu::Format::kBfp16, pf::npu::Program::kBfp, false, {}},
-        {"q8_grouped", pf::npu::Format::kQ8, pf::npu::Program::kQ8, true, {}},
-        {"q8_per_expert", pf::npu::Format::kQ8, pf::npu::Program::kQ8, false, {}},
-        {"q8x2_grouped", pf::npu::Format::kQ8x2, pf::npu::Program::kQ8, true, {}},
-        {"q8x2_per_expert", pf::npu::Format::kQ8x2, pf::npu::Program::kQ8, false, {}}};
+        {"bfp16_grouped", pf::npu::Format::kBfp16, pf::npu::Program::kBfp, true, {}, {}},
+        {"bfp16_per_expert", pf::npu::Format::kBfp16, pf::npu::Program::kBfp, false, {}, {}},
+        {"q8_grouped", pf::npu::Format::kQ8, pf::npu::Program::kQ8, true, {}, {}},
+        {"q8_per_expert", pf::npu::Format::kQ8, pf::npu::Program::kQ8, false, {}, {}},
+        {"q8x2_grouped", pf::npu::Format::kQ8x2, pf::npu::Program::kQ8, true, {}, {}},
+        {"q8x2_per_expert", pf::npu::Format::kQ8x2, pf::npu::Program::kQ8, false, {}, {}}};
+    // The packed geometries of docs/NPU-PLAN.md, one Run per expert stage.
+    for (const pf::npu::PackGeometry g :
+         {pf::npu::PackGeometry{3, 1, 1}, pf::npu::PackGeometry{3, 2, 4},
+          pf::npu::PackGeometry{3, 4, 8}, pf::npu::PackGeometry{6, 4, 8},
+          pf::npu::PackGeometry{1, 4, 8}}) {
+      variants.push_back({"bfp16_pack_" + pf::npu::PackGeometryName(g), pf::npu::Format::kBfp16,
+                          pf::npu::Program::kBfp, true, {}, {g, 0}});
+      variants.push_back({"bfp16_pack_" + pf::npu::PackGeometryName(g) + "_small_band",
+                          pf::npu::Format::kBfp16, pf::npu::Program::kBfp, true, {}, {g, 128}});
+    }
     struct Sum {
       std::size_t windows = 0, tokens = 0;
       std::vector<pf::npu::ForwardPlan> plans;
@@ -209,14 +249,21 @@ public:
       ++sum.windows;
       sum.tokens += w.tokens;
       for (std::size_t v = 0; v < variants.size(); ++v) {
+        // The small-band variants cut calls only where the backend would
+        // (small_band_max_tokens 512: windows of at most 512 tokens).
+        pf::npu::ForwardPlanOptions options = variants[v].options;
+        if (options.max_call_rows && w.tokens > 512)
+          options.max_call_rows = 0;
         const auto p = pf::npu::PlanForward(shapes, variants[v].format,
                                             variants[v].program, w.tokens, w.counts,
-                                            variants[v].grouped, &variants[v].tracker);
+                                            variants[v].grouped, &variants[v].tracker,
+                                            options);
         auto& t = sum.plans[v];
         t.runs += p.runs;
         t.dispatches += p.dispatches;
         t.jobs += p.jobs;
         t.tiles += p.tiles;
+        t.bands += p.bands;
         t.computed_rows += p.computed_rows;
         t.useful_rows += p.useful_rows;
         t.calls += p.calls;
@@ -305,6 +352,7 @@ int main(int argc, char** argv) {
   std::string backend_name = "cpu", format = "fp32";
   std::size_t threads = 0, window = 4096;
   bool tokenize_only = false;
+  NpuFlags flags;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
     auto next = [&]() -> std::string {
@@ -326,6 +374,10 @@ int main(int argc, char** argv) {
     else if (arg == "--threads") threads = std::stoul(next());
     else if (arg == "--window") window = std::stoul(next());
     else if (arg == "--tokenize-only") tokenize_only = true;
+    else if (arg == "--pack") flags.pack = next();
+    else if (arg == "--no-epilogue") flags.epilogue = false;
+    else if (arg == "--host-kernels") flags.host_kernels = next();
+    else if (arg == "--small-band-max-tokens") flags.small_band = std::stoul(next());
     else {
       std::fprintf(stderr, "unknown argument %s\n", arg.c_str());
       return 2;
@@ -367,7 +419,7 @@ int main(int argc, char** argv) {
 
     const auto t0 = std::chrono::steady_clock::now();
     const auto labels = pf::BuildLabelSpace(files.config().labels);
-    auto inner = MakeBackend(backend_name, format, files, threads, window);
+    auto inner = MakeBackend(backend_name, format, files, threads, window, flags);
     RecordingBackend backend(*inner);
     pf::Redactor redactor(
         labels,

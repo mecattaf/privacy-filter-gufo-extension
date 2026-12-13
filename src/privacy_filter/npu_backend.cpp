@@ -2,8 +2,12 @@
 // The privacy-filter NPU backend: the CPU backend's host path with its
 // matrix products moved onto a Gemm (gemm.hpp). On the Gemm: q/k/v (stacked)
 // and o projections, and the experts grouped per layer: the (token, slot)
-// rows sorted by expert, one Run with up to 128 gate/up calls and one with up
-// to 128 down calls. On the host, with the CPU backend's FP32 kernels
+// rows sorted by expert, one Run with every active gate/up matrix and one
+// with every active down matrix. A matrix is one expert (pack geometry
+// 1x1x1, the 0.1.0 layout) or a pack of experts (npu_plan.hpp,
+// PackGeometry; default 3x4x8: 11 gate/up and 6 down packs per layer, one
+// call per active pack). Packs hold consecutive experts, so rows sorted by
+// expert are sorted by pack for both the gate/up and the down packs. On the host, with the CPU backend's FP32 kernels
 // (cpu_kernels.hpp): token embeddings, RMSNorm, interleaved YaRN RoPE, sink
 // and banded attention, the FP32 router and its top-4 softmax, biases,
 // clamped SwiGLU, the weighted scatter-add, the final norm and the
@@ -11,8 +15,12 @@
 // bit (privacy_filter.npu_forward checks it); the opf references are cited
 // in cpu_backend.cpp. The batching follows gufo-org/lfm3-gufo-extension
 // npu/d1.cpp and Gufo's embedding_gemma2/npu/encoder_npu.cpp (one forward
-// per window, every row of a product in one Run; MIT).
+// per window, every row of a product in one Run; MIT). ForwardBatch runs
+// several windows as segments of one pass: embedding, norms, router,
+// experts and head over all rows; RoPE and attention per segment. Every
+// per-window and per-layer buffer is a grow-only workspace member.
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <gufo/ext/experimental/npu.hpp>
 #include <gufo/ext/platform/prefault.hpp>
@@ -62,8 +70,17 @@ struct Layer {
   std::vector<float> router_t, router_bias;  // host FP32, as the CPU backend
   std::vector<float> gate_up_bias, down_bias;
   int qkv = -1, o = -1;
-  std::vector<int> gate_up, down;  // Gemm ids per expert
+  // Gemm ids per expert (geometry 1x1x1) or per pack.
+  std::vector<int> gate_up, down;
 };
+
+// A grow-only buffer: at least n elements, contents kept.
+template<typename T>
+T* Grow(std::vector<T>& v, std::size_t n) {
+  if (v.size() < n)
+    v.resize(n);
+  return v.data();
+}
 
 npu::ModelShapes ShapesOf(const ModelConfig& c) {
   npu::ModelShapes s;
@@ -86,21 +103,33 @@ public:
                               : std::min<std::size_t>(
                                     8, std::max(1U, std::thread::hardware_concurrency()))),
         max_window_(options.max_window),
-        profile_(options.profile) {
+        profile_(options.profile),
+        pack_(options.pack),
+        fast_(options.host_kernels == NpuHostKernels::kFast),
+        small_band_(options.small_band_max_tokens) {
     if (max_window_ == 0 || max_window_ > (std::size_t{1} << 20))
       throw std::invalid_argument("privacy-filter window must be 1..1048576");
+    npu::CheckPackGeometry(pack_);
     const npu::Format format = ToFormat(options.format);
+    if ((format == npu::Format::kQ8 || format == npu::Format::kQ8x2) && !pack_.plain())
+      throw std::invalid_argument(
+          "privacy-filter NPU: number format " + std::string(npu::FormatName(format)) +
+          " supports only pack geometry 1x1x1 (packed expert matrices need bfp16); got " +
+          npu::PackGeometryName(pack_));
     if (options.device) {
       DeviceGemmOptions device;
       device.device_index = options.device_index;
-      device.arena = npu::PlanArena(ShapesOf(config_), format);
+      device.arena = npu::PlanArena(ShapesOf(config_), format, pack_);
+      device.epilogue = options.epilogue;
       gemm_ = CreateDeviceGemm(format, device);
       name_ = "npu-" + std::string(npu::FormatName(format));
     } else {
       gemm_ = CreateEmulatedGemm(format, pool_);
       name_ = "npu-emulated-" + std::string(npu::FormatName(format));
     }
-    Load(model);
+    gemm_->SetTiming(profile_ != nullptr);
+    // The fp32 emulation multiplies by the mapped expert tensors in place.
+    Load(model, options.release_tables && format != npu::Format::kFp32);
     rope_ = kernels::BuildRope(config_.head_dim, config_.rope_theta,
                                config_.rope_factor, config_.rope_initial_context,
                                config_.rope_ntk_alpha, config_.rope_ntk_beta,
@@ -115,21 +144,75 @@ public:
 
   void Forward(std::span<const std::int32_t> ids, std::vector<float>* logits,
                ForwardTaps* taps) override {
-    const std::size_t T = ids.size();
-    if (T == 0) {
+    if (ids.empty()) {
       logits->clear();
       return;
     }
-    if (T > max_window_)
+    if (ids.size() > max_window_)
       throw std::invalid_argument("privacy-filter window longer than " +
                                   std::to_string(max_window_) + " tokens");
+    segments_.assign(1, Segment{0, ids.size()});
+    Pass(ids, logits, taps);
+  }
+
+  void ForwardBatch(std::span<const std::span<const std::int32_t>> windows,
+                    std::vector<std::vector<float>>* logits) override {
+    logits->resize(windows.size());
+    segments_.clear();
+    batch_ids_.clear();
+    for (const auto& w : windows) {
+      if (w.size() > max_window_)
+        throw std::invalid_argument("privacy-filter window longer than " +
+                                    std::to_string(max_window_) + " tokens");
+      if (!w.empty())
+        segments_.push_back(Segment{batch_ids_.size(), w.size()});
+      batch_ids_.insert(batch_ids_.end(), w.begin(), w.end());
+    }
+    if (batch_ids_.empty()) {
+      for (auto& l : *logits)
+        l.clear();
+      return;
+    }
+    Pass(batch_ids_, &batch_logits_, nullptr);
+    const std::size_t labels = config_.labels.size();
+    std::size_t at = 0;
+    for (std::size_t i = 0; i < windows.size(); ++i) {
+      const std::size_t n = windows[i].size() * labels;
+      (*logits)[i].assign(batch_logits_.begin() + static_cast<std::ptrdiff_t>(at),
+                          batch_logits_.begin() + static_cast<std::ptrdiff_t>(at + n));
+      at += n;
+    }
+  }
+
+private:
+  // A window of the pass: rows [begin, begin + length), positions from 0.
+  struct Segment {
+    std::size_t begin = 0, length = 0;
+  };
+
+  // Every per-window and per-layer buffer, grown to the largest pass seen.
+  struct Workspace {
+    std::vector<float> x, normed, qkv, q, k, v, attended, projected;
+    std::vector<float> router, weights, rows, hidden, activated, out, slots;
+    std::vector<std::int32_t> chosen;
+    std::vector<std::size_t> offsets, pairs, cursor;
+    std::vector<std::uint8_t> member_gate_up, member_down;
+    std::vector<GemmCall> calls, pieces;
+  };
+
+  // One pass over the rows of segments_ (ids: all of them, concatenated).
+  void Pass(std::span<const std::int32_t> ids, std::vector<float>* logits,
+            ForwardTaps* taps) {
+    const std::size_t T = ids.size();
     const std::size_t H = config_.hidden;
     for (const auto id : ids)
       if (id < 0 || static_cast<std::size_t>(id) >= config_.vocab)
         throw std::invalid_argument("token id out of range");
+    tokens_ = T;
     if (profile_)
-      profile_->AddWindow(T);
-    std::vector<float> x(T * H);
+      for (const auto& seg : segments_)
+        profile_->AddWindow(seg.length);
+    float* x = Grow(ws_.x, T * H);
     {
       const StageProfile::Scope timer(profile_, Stage::embed);
       pool_.For(T, 64, [&](std::size_t a, std::size_t b) {
@@ -146,32 +229,31 @@ public:
       *taps = ForwardTaps{};
       taps->router_only = router_only;
       if (full_taps)
-        taps->embedding = x;
+        taps->embedding.assign(x, x + T * H);
     }
     for (std::size_t l = 0; l < config_.layers; ++l) {
-      Attention(layers_[l], static_cast<int>(l), &x);
+      Attention(layers_[l], static_cast<int>(l), T);
       if (full_taps)
-        taps->after_attention.push_back(x);
-      Experts(layers_[l], static_cast<int>(l), &x, taps);
+        taps->after_attention.emplace_back(x, x + T * H);
+      Experts(layers_[l], static_cast<int>(l), T, taps);
       if (full_taps)
-        taps->after_mlp.push_back(x);
+        taps->after_mlp.emplace_back(x, x + T * H);
     }
     const StageProfile::Scope head_timer(profile_, Stage::final_head);
-    std::vector<float> normed(T * H);
+    float* normed = Grow(ws_.normed, T * H);
     const std::size_t labels = config_.labels.size();
     logits->assign(T * labels, 0.0f);
     pool_.For(T, 32, [&](std::size_t a, std::size_t b) {
-      kernels::RmsNorm(x.data() + a * H, final_norm_.data(), normed.data() + a * H,
-                       b - a, H, static_cast<float>(config_.rms_eps));
-      kernels::Gemm(normed.data() + a * H, b - a, H, score_t_.data(), labels,
+      kernels::RmsNorm(x + a * H, final_norm_.data(), normed + a * H, b - a, H,
+                       static_cast<float>(config_.rms_eps));
+      kernels::Gemm(normed + a * H, b - a, H, score_t_.data(), labels,
                     score_bias_.data(), logits->data() + a * labels);
     });
     if (full_taps)
-      taps->final_norm = std::move(normed);
+      taps->final_norm.assign(normed, normed + T * H);
   }
 
-private:
-  void Load(const ModelFiles& model) {
+  void Load(const ModelFiles& model, bool release_tables) {
     const std::size_t H = config_.hidden;
     const std::size_t q = config_.heads * config_.head_dim;
     const std::size_t kv = config_.kv_heads * config_.head_dim;
@@ -187,6 +269,8 @@ private:
       score_bias_ = model.Get("score.bias", Dtype::kBF16, {labels}).ToFloat();
     else
       score_bias_.assign(labels, 0.0f);
+    const npu::LayerPacks packs = npu::PacksOf(ShapesOf(config_), pack_);
+    std::vector<std::pair<const void*, std::size_t>> expert_tables;
     layers_.resize(config_.layers);
     for (std::size_t l = 0; l < config_.layers; ++l) {
       const std::string p = "model.layers." + std::to_string(l) + ".";
@@ -223,190 +307,256 @@ private:
       }
       const std::uint16_t* o = model.Get(p + "self_attn.o_proj.weight", Dtype::kBF16, {H, q}).bf16();
       // Experts are stored [E, in, out]: element (o, i) at i * out + o.
-      const std::uint16_t* gate_up =
-          model.Get(p + "mlp.experts.gate_up_proj", Dtype::kBF16, {E, H, 2 * I}).bf16();
-      const std::uint16_t* down =
-          model.Get(p + "mlp.experts.down_proj", Dtype::kBF16, {E, I, H}).bf16();
+      const TensorView gate_up_tensor =
+          model.Get(p + "mlp.experts.gate_up_proj", Dtype::kBF16, {E, H, 2 * I});
+      const TensorView down_tensor =
+          model.Get(p + "mlp.experts.down_proj", Dtype::kBF16, {E, I, H});
+      const std::uint16_t* gate_up = gate_up_tensor.bf16();
+      const std::uint16_t* down = down_tensor.bf16();
+      expert_tables.emplace_back(gate_up, static_cast<std::size_t>(gate_up_tensor.bytes));
+      expert_tables.emplace_back(down, static_cast<std::size_t>(down_tensor.bytes));
       std::vector<MatrixView> views;
       views.push_back({static_cast<int>(q + 2 * kv), static_cast<int>(H), qkv.data(), H, 1});
       views.push_back({static_cast<int>(H), static_cast<int>(q), o, q, 1});
+      std::vector<MatrixView> gate_up_views, down_views;
       for (std::size_t e = 0; e < E; ++e)
-        views.push_back({static_cast<int>(2 * I), static_cast<int>(H),
-                         gate_up + e * H * 2 * I, 1, 2 * I});
+        gate_up_views.push_back({static_cast<int>(2 * I), static_cast<int>(H),
+                                 gate_up + e * H * 2 * I, 1, 2 * I});
       for (std::size_t e = 0; e < E; ++e)
-        views.push_back({static_cast<int>(H), static_cast<int>(I), down + e * I * H, 1, H});
+        down_views.push_back({static_cast<int>(H), static_cast<int>(I), down + e * I * H, 1, H});
+      if (pack_.plain()) {
+        // The 0.1.0 layout: one Upload of q/k/v, o and every expert matrix.
+        views.insert(views.end(), gate_up_views.begin(), gate_up_views.end());
+        views.insert(views.end(), down_views.begin(), down_views.end());
+        const auto ids = gemm_->Upload(views, static_cast<int>(l));
+        layer.qkv = ids[0];
+        layer.o = ids[1];
+        layer.gate_up.assign(ids.begin() + 2, ids.begin() + 2 + static_cast<std::ptrdiff_t>(E));
+        layer.down.assign(ids.begin() + 2 + static_cast<std::ptrdiff_t>(E), ids.end());
+        continue;
+      }
       const auto ids = gemm_->Upload(views, static_cast<int>(l));
       layer.qkv = ids[0];
       layer.o = ids[1];
-      layer.gate_up.assign(ids.begin() + 2, ids.begin() + 2 + static_cast<std::ptrdiff_t>(E));
-      layer.down.assign(ids.begin() + 2 + static_cast<std::ptrdiff_t>(E), ids.end());
+      // Packs of consecutive experts, gate/up packs then down packs.
+      std::vector<PackView> pack_views;
+      auto add = [&](const std::vector<MatrixView>& experts, std::size_t members, int o_slots) {
+        for (std::size_t e0 = 0; e0 < E; e0 += members)
+          pack_views.push_back(PackView{
+              pack_.k_slots, o_slots,
+              std::span<const MatrixView>(experts).subspan(e0, std::min(members, E - e0))});
+      };
+      add(gate_up_views, static_cast<std::size_t>(packs.gate_up_members), pack_.o_slots_gate_up);
+      add(down_views, static_cast<std::size_t>(packs.down_members), pack_.o_slots_down);
+      const auto pack_ids = gemm_->UploadPack(pack_views, static_cast<int>(l));
+      const auto split = static_cast<std::ptrdiff_t>(packs.gate_up_packs);
+      layer.gate_up.assign(pack_ids.begin(), pack_ids.begin() + split);
+      layer.down.assign(pack_ids.begin() + split, pack_ids.end());
     }
+    if (release_tables)
+      for (const auto& [data, bytes] : expert_tables)
+        gufo::platform::ReleaseMappedPages(data, bytes);
+    gate_up_members_ = static_cast<std::size_t>(packs.gate_up_members);
+    down_members_ = static_cast<std::size_t>(packs.down_members);
   }
 
   // opf AttentionBlock.forward with the projections on the Gemm; the
-  // arithmetic order of every host step is the CPU backend's.
-  void Attention(const Layer& layer, int li, std::vector<float>* x) {
-    const std::size_t T = x->size() / config_.hidden;
+  // arithmetic order of every host step is the CPU backend's. RoPE positions
+  // and the attention band restart in every segment.
+  void Attention(const Layer& layer, int li, std::size_t T) {
     const std::size_t H = config_.hidden;
     const std::size_t heads = config_.heads, kv_heads = config_.kv_heads;
     const std::size_t d = config_.head_dim;
     const std::size_t qn = heads * d, kvn = kv_heads * d, width = qn + 2 * kvn;
-    std::vector<float> normed(T * H), qkv(T * width);
+    float* x = ws_.x.data();
+    float* normed = Grow(ws_.normed, T * H);
+    float* qkv = Grow(ws_.qkv, T * width);
     {
       const StageProfile::Scope timer(profile_, Stage::attn_norm, li);
       pool_.For(T, 16, [&](std::size_t a, std::size_t b) {
-        kernels::RmsNorm(x->data() + a * H, layer.input_norm.data(), normed.data() + a * H,
-                         b - a, H, static_cast<float>(config_.rms_eps));
+        kernels::RmsNorm(x + a * H, layer.input_norm.data(), normed + a * H, b - a, H,
+                         static_cast<float>(config_.rms_eps));
       });
     }
-    const GemmCall qkv_call{layer.qkv, normed.data(), T, qkv.data()};
-    RunGemm(Stage::qkv_gemm, li, {&qkv_call, 1});
-    std::vector<float> q(T * qn), k(T * kvn), v(T * kvn);
+    const GemmCall qkv_call{layer.qkv, normed, T, qkv};
+    RunGemm(Stage::qkv_gemm, li, {&qkv_call, 1}, H, width);
+    float* q = Grow(ws_.q, T * qn);
+    float* k = Grow(ws_.k, T * kvn);
+    float* v = Grow(ws_.v, T * kvn);
     std::optional<StageProfile::Scope> timer;
     timer.emplace(profile_, Stage::qkv_bias_rope, li);
-    pool_.For(T, 16, [&](std::size_t a, std::size_t b) {
-      for (std::size_t t = a; t < b; ++t) {
-        float* row = qkv.data() + t * width;
-        for (std::size_t j = 0; j < width; ++j)
-          row[j] = row[j] + layer.qkv_bias[j];
-        std::copy(row, row + qn, q.data() + t * qn);
-        std::copy(row + qn, row + qn + kvn, k.data() + t * kvn);
-        std::copy(row + qn + kvn, row + width, v.data() + t * kvn);
-      }
-      kernels::ApplyRope(q.data(), a, b - a, heads, d, rope_, qk_scale_);
-      kernels::ApplyRope(k.data(), a, b - a, kv_heads, d, rope_, qk_scale_);
-    });
-    std::vector<float> attended(T * qn);
+    for (const Segment& seg : segments_) {
+      const std::size_t s0 = seg.begin;
+      pool_.For(seg.length, 16, [&](std::size_t a, std::size_t b) {
+        for (std::size_t t = s0 + a; t < s0 + b; ++t) {
+          float* row = qkv + t * width;
+          for (std::size_t j = 0; j < width; ++j)
+            row[j] = row[j] + layer.qkv_bias[j];
+          std::copy(row, row + qn, q + t * qn);
+          std::copy(row + qn, row + qn + kvn, k + t * kvn);
+          std::copy(row + qn + kvn, row + width, v + t * kvn);
+        }
+        kernels::ApplyRope(q + s0 * qn, a, b - a, heads, d, rope_, qk_scale_);
+        kernels::ApplyRope(k + s0 * kvn, a, b - a, kv_heads, d, rope_, qk_scale_);
+      });
+    }
+    float* attended = Grow(ws_.attended, T * qn);
     timer.emplace(profile_, Stage::attention, li);
-    pool_.For(T, 8, [&](std::size_t a, std::size_t b) {
-      kernels::BandedSinkAttention(q.data(), k.data(), v.data(), layer.sinks.data(), T,
-                                   heads, kv_heads, d, config_.left_context,
-                                   config_.right_context, a, b - a, attended.data());
-    });
-    std::vector<float> projected(T * H);
+    for (const Segment& seg : segments_) {
+      const std::size_t s0 = seg.begin;
+      pool_.For(seg.length, 8, [&](std::size_t a, std::size_t b) {
+        (fast_ ? kernels::BandedSinkAttentionFast : kernels::BandedSinkAttention)(
+            q + s0 * qn, k + s0 * kvn, v + s0 * kvn, layer.sinks.data(), seg.length,
+            heads, kv_heads, d, config_.left_context, config_.right_context, a, b - a,
+            attended + s0 * qn);
+      });
+    }
+    float* projected = Grow(ws_.projected, T * H);
     timer.reset();
-    const GemmCall o_call{layer.o, attended.data(), T, projected.data()};
-    RunGemm(Stage::o_gemm, li, {&o_call, 1});
+    const GemmCall o_call{layer.o, attended, T, projected};
+    RunGemm(Stage::o_gemm, li, {&o_call, 1}, qn, H);
     timer.emplace(profile_, Stage::o_residual, li);
     pool_.For(T, 16, [&](std::size_t a, std::size_t b) {
       for (std::size_t t = a; t < b; ++t)
         for (std::size_t j = 0; j < H; ++j) {
           const std::size_t i = t * H + j;
           projected[i] = projected[i] + layer.o_bias[j];
-          (*x)[i] = (*x)[i] + projected[i];
+          x[i] = x[i] + projected[i];
         }
     });
   }
 
   // opf MLPBlock.forward with the expert products grouped on the Gemm.
-  void Experts(const Layer& layer, int li, std::vector<float>* x, ForwardTaps* taps) {
-    const std::size_t T = x->size() / config_.hidden;
+  void Experts(const Layer& layer, int li, std::size_t T, ForwardTaps* taps) {
     const std::size_t H = config_.hidden;
     const std::size_t E = config_.experts;
     const std::size_t K = config_.experts_per_token;
     const std::size_t I = config_.intermediate;
-    std::vector<float> normed(T * H), router(T * E), weights(T * K);
-    std::vector<std::int32_t> chosen(T * K);
+    float* x = ws_.x.data();
+    float* normed = Grow(ws_.normed, T * H);
+    float* router = Grow(ws_.router, T * E);
+    float* weights = Grow(ws_.weights, T * K);
+    std::int32_t* chosen = Grow(ws_.chosen, T * K);
     std::optional<StageProfile::Scope> timer;
     // Two loops (norm; router and top-k) so each stage has its own timer;
     // every row is computed independently of the chunking.
     if (profile_) {
       timer.emplace(profile_, Stage::mlp_norm, li);
       pool_.For(T, 16, [&](std::size_t a, std::size_t b) {
-        kernels::RmsNorm(x->data() + a * H, layer.post_norm.data(), normed.data() + a * H,
-                         b - a, H, static_cast<float>(config_.rms_eps));
+        kernels::RmsNorm(x + a * H, layer.post_norm.data(), normed + a * H, b - a, H,
+                         static_cast<float>(config_.rms_eps));
       });
       timer.emplace(profile_, Stage::router_topk, li);
       pool_.For(T, 16, [&](std::size_t a, std::size_t b) {
-        kernels::Gemm(normed.data() + a * H, b - a, H, layer.router_t.data(), E,
-                      layer.router_bias.data(), router.data() + a * E);
+        kernels::Gemm(normed + a * H, b - a, H, layer.router_t.data(), E,
+                      layer.router_bias.data(), router + a * E);
         for (std::size_t t = a; t < b; ++t)
-          kernels::TopKSoftmax(router.data() + t * E, E, K, chosen.data() + t * K,
-                               weights.data() + t * K);
+          kernels::TopKSoftmax(router + t * E, E, K, chosen + t * K, weights + t * K);
       });
       timer.reset();
     } else {
       pool_.For(T, 16, [&](std::size_t a, std::size_t b) {
-        kernels::RmsNorm(x->data() + a * H, layer.post_norm.data(), normed.data() + a * H,
-                         b - a, H, static_cast<float>(config_.rms_eps));
-        kernels::Gemm(normed.data() + a * H, b - a, H, layer.router_t.data(), E,
-                      layer.router_bias.data(), router.data() + a * E);
+        kernels::RmsNorm(x + a * H, layer.post_norm.data(), normed + a * H, b - a, H,
+                         static_cast<float>(config_.rms_eps));
+        kernels::Gemm(normed + a * H, b - a, H, layer.router_t.data(), E,
+                      layer.router_bias.data(), router + a * E);
         for (std::size_t t = a; t < b; ++t)
-          kernels::TopKSoftmax(router.data() + t * E, E, K, chosen.data() + t * K,
-                               weights.data() + t * K);
+          kernels::TopKSoftmax(router + t * E, E, K, chosen + t * K, weights + t * K);
       });
     }
     if (taps) {
-      taps->router_experts.push_back(chosen);
-      taps->router_weights.push_back(weights);
+      taps->router_experts.emplace_back(chosen, chosen + T * K);
+      taps->router_weights.emplace_back(weights, weights + T * K);
     }
     // (token, slot) pairs grouped by expert, token order within an expert.
     timer.emplace(profile_, Stage::expert_gather, li);
-    std::vector<std::size_t> offsets(E + 1, 0);
-    for (const auto e : chosen)
-      ++offsets[static_cast<std::size_t>(e) + 1];
+    std::size_t* offsets = Grow(ws_.offsets, E + 1);
+    std::fill_n(offsets, E + 1, std::size_t{0});
+    for (std::size_t i = 0; i < T * K; ++i)
+      ++offsets[static_cast<std::size_t>(chosen[i]) + 1];
     for (std::size_t e = 0; e < E; ++e)
       offsets[e + 1] += offsets[e];
-    std::vector<std::size_t> pairs(T * K);
+    const std::size_t P = T * K;
+    std::size_t* pairs = Grow(ws_.pairs, P);
     {
-      std::vector<std::size_t> cursor(offsets.begin(), offsets.end() - 1);
-      for (std::size_t i = 0; i < T * K; ++i)
+      std::size_t* cursor = Grow(ws_.cursor, E);
+      std::copy_n(offsets, E, cursor);
+      for (std::size_t i = 0; i < P; ++i)
         pairs[cursor[static_cast<std::size_t>(chosen[i])]++] = i;
     }
-    const std::size_t P = T * K;
-    std::vector<float> rows(P * H), hidden(P * 2 * I);
+    float* rows = Grow(ws_.rows, P * H);
+    float* hidden = Grow(ws_.hidden, P * 2 * I);
     pool_.For(P, 64, [&](std::size_t a, std::size_t b) {
       for (std::size_t r = a; r < b; ++r) {
         const std::size_t token = pairs[r] / K;
-        std::copy(normed.data() + token * H, normed.data() + (token + 1) * H,
-                  rows.data() + r * H);
+        std::copy(normed + token * H, normed + (token + 1) * H, rows + r * H);
       }
     });
-    std::vector<GemmCall> calls;
-    for (std::size_t e = 0; e < E; ++e) {
-      const std::size_t n = offsets[e + 1] - offsets[e];
-      if (n)
-        calls.push_back({layer.gate_up[e], rows.data() + offsets[e] * H, n,
-                         hidden.data() + offsets[e] * 2 * I});
+    const bool packed = !pack_.plain();
+    std::uint8_t* member_gate_up = nullptr;
+    std::uint8_t* member_down = nullptr;
+    if (packed) {
+      // Each row's member in its gate/up pack and in its down pack.
+      member_gate_up = Grow(ws_.member_gate_up, P);
+      member_down = Grow(ws_.member_down, P);
+      for (std::size_t e = 0; e < E; ++e) {
+        const std::size_t n = offsets[e + 1] - offsets[e];
+        std::fill_n(member_gate_up + offsets[e], n,
+                    static_cast<std::uint8_t>(e % gate_up_members_));
+        std::fill_n(member_down + offsets[e], n, static_cast<std::uint8_t>(e % down_members_));
+      }
     }
+    // One call per active expert or pack (a pack's rows are contiguous).
+    auto expert_calls = [&](const std::vector<int>& ids, std::size_t members,
+                            const float* in, std::size_t in_width, float* out,
+                            std::size_t out_width, const std::uint8_t* member) {
+      ws_.calls.clear();
+      for (std::size_t m = 0; m < ids.size(); ++m) {
+        const std::size_t e0 = m * members, e1 = std::min(E, e0 + members);
+        const std::size_t r0 = offsets[e0], n = offsets[e1] - r0;
+        if (n)
+          ws_.calls.push_back({ids[m], in + r0 * in_width, n, out + r0 * out_width,
+                               member ? member + r0 : nullptr});
+      }
+    };
+    expert_calls(layer.gate_up, packed ? gate_up_members_ : 1, rows, H, hidden, 2 * I,
+                 member_gate_up);
     if (profile_) {
+      std::size_t active = 0;
+      for (std::size_t e = 0; e < E; ++e)
+        active += offsets[e + 1] != offsets[e];
       profile_->AddPairs(P);
-      profile_->AddActiveExperts(static_cast<std::size_t>(li), calls.size());
+      profile_->AddActiveExperts(static_cast<std::size_t>(li), active);
     }
     timer.reset();
-    RunGemm(Stage::gate_up_gemm, li, calls);
-    std::vector<float> activated(P * I), out(P * H);
+    RunGemm(Stage::gate_up_gemm, li, ws_.calls, H, 2 * I);
+    float* activated = Grow(ws_.activated, P * I);
+    float* out = Grow(ws_.out, P * H);
     timer.emplace(profile_, Stage::bias_swiglu, li);
     pool_.For(E, 1, [&](std::size_t a, std::size_t b) {
       for (std::size_t e = a; e < b; ++e) {
         const std::size_t n = offsets[e + 1] - offsets[e];
-        float* h = hidden.data() + offsets[e] * 2 * I;
+        float* h = hidden + offsets[e] * 2 * I;
         const float* bias = layer.gate_up_bias.data() + e * 2 * I;
         for (std::size_t r = 0; r < n; ++r)
           for (std::size_t j = 0; j < 2 * I; ++j)
             h[r * 2 * I + j] = h[r * 2 * I + j] + bias[j];
-        kernels::ClampedSwiglu(h, n, I, config_.swiglu_alpha, config_.swiglu_limit,
-                               activated.data() + offsets[e] * I);
+        (fast_ ? kernels::ClampedSwigluFast : kernels::ClampedSwiglu)(
+            h, n, I, config_.swiglu_alpha, config_.swiglu_limit, activated + offsets[e] * I);
       }
     });
     timer.reset();
-    calls.clear();
-    for (std::size_t e = 0; e < E; ++e) {
-      const std::size_t n = offsets[e + 1] - offsets[e];
-      if (n)
-        calls.push_back({layer.down[e], activated.data() + offsets[e] * I, n,
-                         out.data() + offsets[e] * H});
-    }
-    RunGemm(Stage::down_gemm, li, calls);
+    expert_calls(layer.down, packed ? down_members_ : 1, activated, I, out, H, member_down);
+    RunGemm(Stage::down_gemm, li, ws_.calls, I, H);
     // Down biases, then each pair's output into its (token, slot) place.
-    std::vector<float> slots(P * H);
+    float* slots = Grow(ws_.slots, P * H);
     timer.emplace(profile_, Stage::down_scatter, li);
     pool_.For(E, 1, [&](std::size_t a, std::size_t b) {
       for (std::size_t e = a; e < b; ++e) {
         const float* bias = layer.down_bias.data() + e * H;
         for (std::size_t r = offsets[e]; r < offsets[e + 1]; ++r) {
-          float* dst = slots.data() + pairs[r] * H;
-          const float* src = out.data() + r * H;
+          float* dst = slots + pairs[r] * H;
+          const float* src = out + r * H;
           for (std::size_t j = 0; j < H; ++j)
             dst[j] = src[j] + bias[j];
         }
@@ -416,7 +566,7 @@ private:
     timer.emplace(profile_, Stage::weighted_sum, li);
     pool_.For(T, 64, [&](std::size_t a, std::size_t b) {
       for (std::size_t t = a; t < b; ++t) {
-        float* row = x->data() + t * H;
+        float* row = x + t * H;
         for (std::size_t j = 0; j < H; ++j) {
           float sum = 0.0f;
           for (std::size_t s = 0; s < K; ++s)
@@ -427,19 +577,41 @@ private:
     });
   }
 
-  // Gemm::Run, timed as `stage`; with a profile also the Run, call and row
-  // counts of the Gemm over this one Run.
-  void RunGemm(Stage stage, int layer, std::span<const GemmCall> calls) {
+  // Gemm::Run, timed as `stage` (minus the Gemm's own pack_rows and unpack
+  // time, which go to those stages); with a profile also the Run, call and
+  // row counts. in_width and out_width: the calls' x and y row widths.
+  // With small_band_max_tokens set and a pass of at most that many tokens,
+  // every call is cut into pieces of at most 128 rows.
+  void RunGemm(Stage stage, int layer, std::span<const GemmCall> calls,
+               std::size_t in_width, std::size_t out_width) {
+    if (small_band_ && tokens_ <= small_band_) {
+      constexpr std::size_t kPiece = 128;
+      ws_.pieces.clear();
+      for (const auto& c : calls)
+        for (std::size_t r0 = 0; r0 < c.rows; r0 += kPiece)
+          ws_.pieces.push_back({c.id, c.x + r0 * in_width, std::min(kPiece, c.rows - r0),
+                                c.y + r0 * out_width, c.member ? c.member + r0 : nullptr});
+      calls = ws_.pieces;
+    }
     if (!profile_) {
       gemm_->Run(calls);
       return;
     }
     const GemmCounters before = gemm_->counters();
-    {
-      const StageProfile::Scope timer(profile_, stage, layer);
-      gemm_->Run(calls);
-    }
+    const auto t0 = std::chrono::steady_clock::now();
+    gemm_->Run(calls);
+    const auto ns = static_cast<std::uint64_t>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now() - t0)
+            .count());
     const GemmCounters after = gemm_->counters();
+    const std::uint64_t pack = after.pack_rows_ns - before.pack_rows_ns;
+    const std::uint64_t unpack = after.unpack_ns - before.unpack_ns;
+    profile_->Add(stage, layer, ns - std::min(ns, pack + unpack));
+    if (pack)
+      profile_->Add(Stage::pack_rows, layer, pack);
+    if (unpack)
+      profile_->Add(Stage::unpack, layer, unpack);
     profile_->AddGemm(stage, after.runs - before.runs, after.calls - before.calls,
                       after.rows - before.rows);
   }
@@ -448,6 +620,10 @@ private:
   ThreadPool pool_;
   std::size_t max_window_;
   StageProfile* profile_ = nullptr;
+  npu::PackGeometry pack_;
+  bool fast_ = false;
+  std::size_t small_band_ = 0;
+  std::size_t gate_up_members_ = 1, down_members_ = 1;
   std::unique_ptr<Gemm> gemm_;
   std::string name_;
   const std::uint16_t* embedding_ = nullptr;
@@ -455,6 +631,11 @@ private:
   std::vector<Layer> layers_;
   kernels::RopeTable rope_;
   float qk_scale_ = 1.0f;
+  std::vector<Segment> segments_;
+  std::size_t tokens_ = 0;  // rows of the current pass
+  std::vector<std::int32_t> batch_ids_;
+  std::vector<float> batch_logits_;
+  Workspace ws_;
 };
 
 }  // namespace
@@ -473,6 +654,14 @@ std::optional<NpuNumberFormat> ParseNpuNumberFormat(std::string_view name) {
     return NpuNumberFormat::kQ8x2;
   if (name == "bfp16")
     return NpuNumberFormat::kBfp16;
+  return std::nullopt;
+}
+
+std::optional<NpuHostKernels> ParseNpuHostKernels(std::string_view name) {
+  if (name == "reference")
+    return NpuHostKernels::kReference;
+  if (name == "fast")
+    return NpuHostKernels::kFast;
   return std::nullopt;
 }
 

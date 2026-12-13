@@ -4,6 +4,7 @@
 #include "npu_plan.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cstring>
 #include <fstream>
 #include <map>
@@ -132,6 +133,7 @@ void Merge(RunPlan& run, ForwardPlan* out, bool expert) {
   out->dispatches += run.dispatches;
   out->jobs += run.jobs;
   out->tiles += run.tiles;
+  out->bands += run.bands;
   out->computed_rows += run.computed_rows;
   out->useful_rows += run.useful_rows;
   out->calls += run.calls;
@@ -220,6 +222,80 @@ std::vector<MatrixShape> LayerMatrices(const ModelShapes& s) {
   return out;
 }
 
+void CheckPackGeometry(const PackGeometry& g) {
+  if (g.k_slots < 1 || g.o_slots_gate_up < 1 || g.o_slots_down < 1 ||
+      g.k_slots > kMaxPackMembers || g.o_slots_gate_up > kMaxPackMembers ||
+      g.o_slots_down > kMaxPackMembers || g.gate_up_members() > kMaxPackMembers ||
+      g.down_members() > kMaxPackMembers)
+    throw std::invalid_argument(
+        "privacy-filter pack geometry " + PackGeometryName(g) +
+        ": every slot count must be at least 1 and a pack at most " +
+        std::to_string(kMaxPackMembers) + " experts");
+}
+
+std::optional<PackGeometry> ParsePackGeometry(std::string_view text) {
+  int values[3] = {0, 0, 0};
+  const char* p = text.data();
+  const char* end = text.data() + text.size();
+  for (int i = 0; i < 3; ++i) {
+    if (i > 0) {
+      if (p == end || (*p != 'x' && *p != 'X'))
+        return std::nullopt;
+      ++p;
+    }
+    const auto [next, ec] = std::from_chars(p, end, values[i]);
+    if (ec != std::errc() || next == p)
+      return std::nullopt;
+    p = next;
+  }
+  if (p != end)
+    return std::nullopt;
+  const PackGeometry g{values[0], values[1], values[2]};
+  try {
+    CheckPackGeometry(g);
+  } catch (const std::invalid_argument&) {
+    return std::nullopt;
+  }
+  return g;
+}
+
+std::string PackGeometryName(const PackGeometry& g) {
+  return std::to_string(g.k_slots) + "x" + std::to_string(g.o_slots_gate_up) + "x" +
+         std::to_string(g.o_slots_down);
+}
+
+std::uint64_t PackArenaBytes(const MatrixShape& member, int k_slots, int o_slots) {
+  return BfpArenaBytes(o_slots * member.n, k_slots * member.k);
+}
+
+LayerPacks PacksOf(const ModelShapes& s, const PackGeometry& g) {
+  CheckPackGeometry(g);
+  LayerPacks p;
+  p.gate_up_member = {2 * s.intermediate, s.hidden};
+  p.down_member = {s.hidden, s.intermediate};
+  p.gate_up_members = g.gate_up_members();
+  p.down_members = g.down_members();
+  p.gate_up = {g.o_slots_gate_up * p.gate_up_member.n, g.k_slots * p.gate_up_member.k};
+  p.down = {g.o_slots_down * p.down_member.n, g.k_slots * p.down_member.k};
+  p.gate_up_packs = (s.experts + p.gate_up_members - 1) / p.gate_up_members;
+  p.down_packs = (s.experts + p.down_members - 1) / p.down_members;
+  return p;
+}
+
+std::vector<MatrixShape> LayerMatrices(const ModelShapes& s, const PackGeometry& g) {
+  if (g.plain())
+    return LayerMatrices(s);
+  const LayerPacks p = PacksOf(s, g);
+  std::vector<MatrixShape> out;
+  out.push_back({s.q_out + 2 * s.kv_out, s.hidden});
+  out.push_back({s.hidden, s.q_out});
+  for (int i = 0; i < p.gate_up_packs; ++i)
+    out.push_back(p.gate_up);
+  for (int i = 0; i < p.down_packs; ++i)
+    out.push_back(p.down);
+  return out;
+}
+
 std::uint64_t BfpArenaBytes(int n, int k) {
   return BfpWords(BfpShapeOf({n, k}, 0)) * 4;
 }
@@ -250,23 +326,34 @@ std::uint64_t IdealBytes(Format format, int n, int k) {
   return 0;
 }
 
-ArenaPlan PlanArena(const ModelShapes& s, Format format) {
+ArenaPlan PlanArena(const ModelShapes& s, Format format, const PackGeometry& geometry) {
   ArenaPlan plan;
   plan.format = format;
   plan.program = ProgramOf(format);
+  plan.pack = geometry;
+  if (!geometry.plain() && plan.program != Program::kBfp)
+    throw std::invalid_argument(
+        "privacy-filter NPU: number format " + std::string(FormatName(format)) +
+        " supports only pack geometry 1x1x1 (packed expert matrices need BfpGemm, "
+        "bfp16); got " + PackGeometryName(geometry));
+  const LayerPacks packs = PacksOf(s, geometry);
+  plan.gate_up_packs = packs.gate_up_packs;
+  plan.down_packs = packs.down_packs;
   plan.limit = plan.program == Program::kBfp ? ProgramLimits::kBfpMaxArena
                                              : ProgramLimits::kQ8MaxArena;
-  const auto matrices = LayerMatrices(s);
+  const auto matrices = LayerMatrices(s, geometry);
   std::uint64_t layer_expert = 0, layer_dense = 0, layer_ideal = 0;
   for (std::size_t i = 0; i < matrices.size(); ++i) {
     const std::uint64_t bytes = ArenaBytesOf(matrices[i], format);
-    if (i < 2) {
+    if (i < 2)
       layer_dense += bytes;
-    } else {
+    else
       layer_expert += bytes;
-      layer_ideal += IdealBytes(format, matrices[i].n, matrices[i].k);
-    }
   }
+  // The experts' own values, whatever the layout.
+  layer_ideal = std::uint64_t(s.experts) *
+                (IdealBytes(format, packs.gate_up_member.n, packs.gate_up_member.k) +
+                 IdealBytes(format, packs.down_member.n, packs.down_member.k));
   plan.per_layer_bytes = layer_expert + layer_dense;
   plan.expert_bytes = layer_expert * s.layers;
   plan.dense_bytes = layer_dense * s.layers;
@@ -299,6 +386,9 @@ Value ToJson(const ArenaPlan& p) {
   Value out = Value::object();
   out["format"] = std::string(FormatName(p.format));
   out["program"] = p.program == Program::kBfp ? "BfpGemm" : "Q8Gemm";
+  out["pack"] = PackGeometryName(p.pack);
+  out["gate_up_matrices_per_layer"] = p.gate_up_packs;
+  out["down_matrices_per_layer"] = p.down_packs;
   out["expert_bytes"] = p.expert_bytes;
   out["ideal_expert_bytes"] = p.ideal_expert_bytes;
   out["dense_bytes"] = p.dense_bytes;
@@ -366,6 +456,7 @@ RunPlan PlanBfpRun(const std::vector<PlannedCall>& calls, int band) {
       run.tiles += std::uint64_t(j.ng) * std::uint64_t(j.nb);
     }
     run.computed_rows += std::uint64_t(bands) * std::uint64_t(band);
+    run.bands += std::uint64_t(bands);
   };
   // Plan (:382-453).
   for (std::size_t i = 0; i < calls.size();) {
@@ -490,16 +581,20 @@ int BfpModeTracker::Choose(int max_rows) {
 ForwardPlan PlanForward(const ModelShapes& s, Format format, Program program,
                         std::size_t tokens,
                         const std::vector<std::vector<std::uint32_t>>& rows_per_expert,
-                        bool grouped, BfpModeTracker* tracker) {
+                        bool grouped, BfpModeTracker* tracker,
+                        const ForwardPlanOptions& options) {
   if (ProgramOf(format) != program)
     throw std::invalid_argument("format and program differ");
   if (rows_per_expert.size() != std::size_t(s.layers))
     throw std::invalid_argument("rows_per_expert needs one entry per layer");
+  if (!options.pack.plain() && program != Program::kBfp)
+    throw std::invalid_argument("packed expert matrices need BfpGemm (bfp16)");
   BfpModeTracker local;
   if (!tracker)
     tracker = &local;
   const int switches_before = tracker->switches();
-  const auto matrices = LayerMatrices(s);
+  const auto matrices = LayerMatrices(s, options.pack);
+  const LayerPacks packs = PacksOf(s, options.pack);
   std::vector<std::uint64_t> offsets(matrices.size());
   {
     std::uint64_t at = 0;
@@ -508,8 +603,12 @@ ForwardPlan PlanForward(const ModelShapes& s, Format format, Program program,
       at += ArenaBytesOf(matrices[i], format);
     }
   }
-  auto call = [&](std::size_t matrix, int rows) {
-    return PlannedCall{ProgramShape(matrices[matrix], format), rows, offsets[matrix]};
+  // One call, cut into pieces of at most max_call_rows rows (same matrix).
+  auto add = [&](std::vector<PlannedCall>& calls, std::size_t matrix, int rows) {
+    const int piece = options.max_call_rows > 0 ? options.max_call_rows : rows;
+    for (int r0 = 0; r0 < rows; r0 += piece)
+      calls.push_back(PlannedCall{ProgramShape(matrices[matrix], format),
+                                  std::min(piece, rows - r0), offsets[matrix]});
   };
   ForwardPlan out;
   auto run = [&](const std::vector<PlannedCall>& calls, bool expert) {
@@ -527,27 +626,60 @@ ForwardPlan PlanForward(const ModelShapes& s, Format format, Program program,
     Merge(r, &out, expert);
   };
   const int T = static_cast<int>(tokens);
+  const std::size_t gate_up0 = 2;
+  const std::size_t down0 = gate_up0 + std::size_t(packs.gate_up_packs);
   for (int l = 0; l < s.layers; ++l) {
     const auto& rows = rows_per_expert[static_cast<std::size_t>(l)];
-    run({call(0, T)}, false);
-    run({call(1, T)}, false);
-    std::vector<PlannedCall> gate_up, down;
+    for (const std::size_t dense : {std::size_t{0}, std::size_t{1}}) {
+      std::vector<PlannedCall> calls;
+      add(calls, dense, T);
+      run(calls, false);
+    }
+    // Rows per gate/up and per down matrix (an expert, or a pack of them).
+    std::vector<int> gate_up(std::size_t(packs.gate_up_packs), 0),
+        down(std::size_t(packs.down_packs), 0);
     for (int e = 0; e < s.experts && std::size_t(e) < rows.size(); ++e) {
       const int n = static_cast<int>(rows[static_cast<std::size_t>(e)]);
-      if (n == 0)
-        continue;
-      if (grouped) {
-        gate_up.push_back(call(2 + std::size_t(e), n));
-        down.push_back(call(2 + std::size_t(s.experts) + std::size_t(e), n));
-      } else {
-        run({call(2 + std::size_t(e), n)}, true);
-        run({call(2 + std::size_t(s.experts) + std::size_t(e), n)}, true);
+      gate_up[std::size_t(e / packs.gate_up_members)] += n;
+      down[std::size_t(e / packs.down_members)] += n;
+    }
+    std::vector<PlannedCall> gate_up_calls, down_calls;
+    if (options.pack.plain() && !grouped) {
+      // One Run per expert product, gate/up then down (0.1.0 naive).
+      for (std::size_t e = 0; e < gate_up.size(); ++e) {
+        if (!gate_up[e])
+          continue;
+        std::vector<PlannedCall> one;
+        add(one, gate_up0 + e, gate_up[e]);
+        run(one, true);
+        one.clear();
+        add(one, down0 + e, down[e]);
+        run(one, true);
       }
+      continue;
     }
-    if (grouped) {
-      run(gate_up, true);
-      run(down, true);
-    }
+    for (std::size_t p = 0; p < gate_up.size(); ++p)
+      if (gate_up[p]) {
+        if (grouped) {
+          add(gate_up_calls, gate_up0 + p, gate_up[p]);
+        } else {
+          std::vector<PlannedCall> one;
+          add(one, gate_up0 + p, gate_up[p]);
+          run(one, true);
+        }
+      }
+    for (std::size_t p = 0; p < down.size(); ++p)
+      if (down[p]) {
+        if (grouped) {
+          add(down_calls, down0 + p, down[p]);
+        } else {
+          std::vector<PlannedCall> one;
+          add(one, down0 + p, down[p]);
+          run(one, true);
+        }
+      }
+    run(gate_up_calls, true);
+    run(down_calls, true);
   }
   out.program_switches = tracker->switches() - switches_before;
   return out;
@@ -559,6 +691,7 @@ Value ToJson(const ForwardPlan& p) {
   out["dispatches"] = p.dispatches;
   out["jobs"] = p.jobs;
   out["tiles"] = p.tiles;
+  out["bands"] = p.bands;
   out["calls"] = p.calls;
   out["max_calls_per_dispatch"] = p.max_calls_per_dispatch;
   out["expert_runs"] = p.expert_runs;

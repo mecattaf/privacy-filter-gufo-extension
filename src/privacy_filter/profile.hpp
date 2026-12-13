@@ -25,6 +25,12 @@
 //   final_head      final norm and classifier (and log-softmax, redactor)
 //   viterbi         label decoding                            (redactor)
 //   spans_json      token spans to character spans, JSON      (redactor)
+//   pack_rows       packed calls: narrow rows into wide rows   (in a Gemm Run)
+//   unpack          packed calls: wide outputs sliced back     (in a Gemm Run)
+// pack_rows and unpack are measured inside a Gemm Run (device Gemm only)
+// and taken out of that Run's Gemm stage, so stages never overlap. With
+// the epilogue output path the conversion happens inside BfpGemm and stays
+// in the Gemm stage; unpack is then 0.
 #pragma once
 
 #include <array>
@@ -56,8 +62,10 @@ enum class Stage : int {
   final_head,
   viterbi,
   spans_json,
+  pack_rows,
+  unpack,
 };
-inline constexpr std::size_t kStageCount = 19;
+inline constexpr std::size_t kStageCount = 21;
 
 inline constexpr const char* StageName(Stage s) {
   constexpr const char* names[kStageCount] = {
@@ -65,7 +73,8 @@ inline constexpr const char* StageName(Stage s) {
       "qkv_bias_rope", "attention",    "o_gemm",       "o_residual",
       "mlp_norm",     "router_topk",   "expert_gather", "gate_up_gemm",
       "bias_swiglu",  "down_gemm",     "down_scatter", "weighted_sum",
-      "final_head",   "viterbi",       "spans_json"};
+      "final_head",   "viterbi",       "spans_json",   "pack_rows",
+      "unpack"};
   return names[static_cast<std::size_t>(s)];
 }
 

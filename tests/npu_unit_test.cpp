@@ -8,6 +8,13 @@
 // numbers in docs/NPU-PLAN.md are this output. With GUFO_PRIVACY_FILTER_MODEL
 // set it also checks that the model's header equals the fixture.
 //
+// Packed expert matrices (npu_plan.hpp, PackGeometry): the bfp16 kernel
+// emulation run on the WIDE packed matrix (5,120 x 1,920, built as the
+// device Gemm builds it) with zero-padded rows equals each member's own
+// product bit for bit, for every member position of a 12-member gate/up
+// pack and a 24-member down pack; and the arena, pack and tile figures of
+// the geometries of docs/NPU-PLAN.md.
+//
 // argv[1]: the tests/fixtures directory.
 #include <bit>
 #include <cmath>
@@ -309,6 +316,198 @@ void TestPlan(const std::filesystem::path& fixtures, Value* report) {
   }
 }
 
+// BuildPackBf16 places member m = o_slot * k_slots + k_slot at outputs
+// [o_slot n, +n), inputs [k_slot k, +k); missing members are zero.
+void TestPackLayout() {
+  const int n = 3, k = 2, ks = 2, os = 2;
+  std::vector<std::vector<std::uint16_t>> w(3);
+  std::vector<npu::Bf16Matrix> members;
+  for (int m = 0; m < 3; ++m) {
+    // [in][out] storage, as the experts: element (o, i) at i * n + o.
+    w[m].resize(static_cast<std::size_t>(n * k));
+    for (int i = 0; i < k; ++i)
+      for (int o = 0; o < n; ++o)
+        w[m][static_cast<std::size_t>(i * n + o)] =
+            static_cast<std::uint16_t>(1000 * (m + 1) + 10 * o + i);
+    members.push_back({w[m].data(), 1, static_cast<std::size_t>(n)});
+  }
+  std::vector<std::uint16_t> pack;
+  npu::BuildPackBf16(n, k, ks, os, members, &pack);
+  Check(pack.size() == static_cast<std::size_t>(n * os * k * ks), "pack size");
+  bool placed = true;
+  for (int o = 0; o < n * os; ++o)
+    for (int i = 0; i < k * ks; ++i) {
+      const int m = (o / n) * ks + i / k;
+      const std::uint16_t want =
+          m < 3 ? static_cast<std::uint16_t>(1000 * (m + 1) + 10 * (o % n) + i % k) : 0;
+      placed = placed && pack[static_cast<std::size_t>(o * k * ks + i)] == want;
+    }
+  Check(placed, "BuildPackBf16: members in their slots, the missing member zero");
+  Check(npu::ParsePackGeometry("3x4x8") == npu::PackGeometry{3, 4, 8}, "parse 3x4x8");
+  Check(npu::ParsePackGeometry("1x1x1") == npu::PackGeometry{}, "parse 1x1x1");
+  Check(!npu::ParsePackGeometry("3x4") && !npu::ParsePackGeometry("0x4x8") &&
+            !npu::ParsePackGeometry("3x4x8x") && !npu::ParsePackGeometry("16x16x8") &&
+            !npu::ParsePackGeometry(""),
+        "malformed or oversized geometries are refused");
+  Check(npu::PackGeometryName({3, 4, 8}) == "3x4x8", "geometry name");
+}
+
+std::uint32_t Bits(float v) { return std::bit_cast<std::uint32_t>(v); }
+
+// The bfp16 kernel emulation (npu::BfpProduct over npu::EncodeBfp, which
+// follow bfpgemm.cc and Gufo's encoder) on the wide packed matrix, rows zero
+// except the member's K slot, against the member's own product. Why they
+// agree: rows are encoded in blocks of 8 and 640 is a multiple of 8; C is
+// accumulated per 64 inputs in K order and stored as bf16 after each 64, and
+// 640 is a multiple of 64; zero chunks before a member's leave C at +0 and
+// zero chunks after re-store the same bf16 value (the one exception, a -0
+// result turning +0, needs a product below the bf16 range and cannot occur
+// with these values; on the device every member, packed or not, is followed
+// by zero K padding, so both layouts treat it alike).
+void TestPackedProduct(Value* report) {
+  Value out = Value::object();
+  for (const auto& [name, n, k, ks, os] :
+       {std::tuple{"gate_up_12", 1280, 640, 3, 4}, std::tuple{"down_24", 640, 640, 3, 8}}) {
+    const int members = ks * os;
+    const int nw = n * os, kw = k * ks;
+    std::mt19937 rng(static_cast<unsigned>(nw + kw + members));
+    std::normal_distribution<float> wd(0.0f, 0.02f), xd(0.0f, 1.0f);
+    std::vector<std::vector<std::uint16_t>> w(static_cast<std::size_t>(members));
+    std::vector<npu::Bf16Matrix> views;
+    for (auto& m : w) {
+      m.resize(static_cast<std::size_t>(n) * k);  // [in][out], as the experts
+      for (auto& v : m)
+        v = ToBf16(wd(rng));
+      views.push_back({m.data(), 1, static_cast<std::size_t>(n)});
+    }
+    std::vector<std::uint16_t> wide;
+    npu::BuildPackBf16(n, k, ks, os, views, &wide);
+    const auto wide_enc = npu::EncodeBfp(nw, kw, wide.data(), static_cast<std::size_t>(kw), 1);
+    // Two rows per member: random activations with a few large values.
+    constexpr int kRows = 2;
+    const std::size_t rows = static_cast<std::size_t>(members) * kRows;
+    std::vector<float> narrow(rows * static_cast<std::size_t>(k));
+    for (auto& v : narrow)
+      v = xd(rng);
+    for (std::size_t r = 0; r < rows; ++r)
+      narrow[r * k + (r * 37) % k] *= 20.0f;
+    std::vector<float> xw(rows * static_cast<std::size_t>(kw), 0.0f);
+    for (std::size_t r = 0; r < rows; ++r) {
+      const int m = static_cast<int>(r / kRows);
+      std::copy_n(narrow.data() + r * k, k, xw.data() + r * kw + (m % ks) * k);
+    }
+    std::vector<float> yw(rows * static_cast<std::size_t>(nw));
+    npu::BfpProduct(wide_enc, xw.data(), 0, rows, yw.data());
+    std::size_t compared = 0, differ = 0;
+    for (int m = 0; m < members; ++m) {
+      const auto enc = npu::EncodeBfp(n, k, w[static_cast<std::size_t>(m)].data(), 1,
+                                      static_cast<std::size_t>(n));
+      std::vector<float> y(static_cast<std::size_t>(kRows) * n);
+      npu::BfpProduct(enc, narrow.data() + static_cast<std::size_t>(m) * kRows * k, 0, kRows,
+                      y.data());
+      for (int r = 0; r < kRows; ++r)
+        for (int o = 0; o < n; ++o) {
+          const float a = y[static_cast<std::size_t>(r * n + o)];
+          const float b = yw[(static_cast<std::size_t>(m) * kRows + r) * nw +
+                             static_cast<std::size_t>((m / ks) * n + o)];
+          ++compared;
+          differ += Bits(a) != Bits(b);
+        }
+    }
+    Check(differ == 0, std::string(name) + ": wide packed product equals every member's "
+                       "product bit for bit (" + std::to_string(differ) + " of " +
+                       std::to_string(compared) + " outputs differ)");
+    Value item = Value::object();
+    item["pack"] = std::to_string(nw) + "x" + std::to_string(kw);
+    item["members"] = members;
+    item["outputs_compared"] = compared;
+    item["outputs_differing"] = differ;
+    out[name] = std::move(item);
+  }
+  (*report)["packed_product"] = std::move(out);
+}
+
+// The geometries of docs/NPU-PLAN.md section 1.1: exact arena bytes (all
+// layers, with q/k/v and o), BfpGemm instances (2 GiB each), matrices per
+// layer, and tiles per layer of a 300-token window with evenly spread
+// routing (every pack active, one band each).
+void TestPackPlan(const std::filesystem::path& fixtures, Value* report) {
+  const auto shapes = npu::ShapesFromHeader(gufo::json::parse(
+      privacy_filter::testing::ReadFile((fixtures / "model-header.json").string())));
+  struct Row {
+    npu::PackGeometry g;
+    std::uint64_t arena;
+    std::size_t instances;
+    int gate_up, down;
+    std::uint64_t tiles;
+  };
+  const Row rows[] = {
+      {{1, 1, 1}, 3652190208ULL, 2, 128, 128, 387},
+      {{3, 1, 1}, 2463105024ULL, 2, 43, 43, 132},
+      {{3, 2, 4}, 1896873984ULL, 1, 22, 11, 102},
+      {{3, 4, 8}, 1632632832ULL, 1, 11, 6, 88},
+      {{6, 4, 8}, 1727004672ULL, 1, 6, 3, 48},
+      {{1, 4, 8}, 2293235712ULL, 2, 32, 16, 243},
+  };
+  Value out = Value::object();
+  const auto even = npu::EvenRouting(shapes, 300, 4);
+  for (const Row& r : rows) {
+    const std::string name = npu::PackGeometryName(r.g);
+    const auto plan = npu::PlanArena(shapes, npu::Format::kBfp16, r.g);
+    std::uint64_t arena = 0;
+    for (const auto b : plan.arena_bytes)
+      arena += b;
+    Check(plan.total_bytes() == r.arena && arena == r.arena,
+          name + ": arena " + std::to_string(r.arena) + " bytes (got " +
+              std::to_string(plan.total_bytes()) + ")");
+    Check(plan.arena_bytes.size() == r.instances,
+          name + ": " + std::to_string(r.instances) + " BfpGemm instance(s)");
+    Check(plan.gate_up_packs == r.gate_up && plan.down_packs == r.down,
+          name + ": matrices per layer");
+    for (const auto b : plan.arena_bytes)
+      Check(b % 4096 == 0 && b <= npu::ProgramLimits::kBfpMaxArena,
+            name + ": arenas are whole pages within 2 GiB");
+    npu::BfpModeTracker tracker;
+    const auto f = npu::PlanForward(shapes, npu::Format::kBfp16, npu::Program::kBfp, 300, even,
+                                    true, &tracker, {r.g, 0});
+    Check(f.tiles == r.tiles * static_cast<std::uint64_t>(shapes.layers),
+          name + ": " + std::to_string(r.tiles) + " tiles per layer at 300 tokens (got " +
+              std::to_string(f.tiles / static_cast<std::uint64_t>(shapes.layers)) + ")");
+    Value item = npu::ToJson(plan);
+    item["fill"] = static_cast<double>(plan.ideal_expert_bytes) /
+                   static_cast<double>(plan.expert_bytes);
+    Value fw = npu::ToJson(f);
+    fw["tiles_per_layer"] = f.tiles / static_cast<std::uint64_t>(shapes.layers);
+    item["window_300_even"] = std::move(fw);
+    // Calls cut to 128 rows (small_band_max_tokens) on the same window.
+    npu::BfpModeTracker small;
+    item["window_300_even_small_band"] = npu::ToJson(npu::PlanForward(
+        shapes, npu::Format::kBfp16, npu::Program::kBfp, 300, even, true, &small, {r.g, 128}));
+    out[name] = std::move(item);
+  }
+  // {1, 1, 1} through the geometry overloads is the 0.1.0 plan.
+  const auto plain = npu::PlanArena(shapes, npu::Format::kBfp16);
+  const auto plain_g = npu::PlanArena(shapes, npu::Format::kBfp16, npu::PackGeometry{});
+  Check(plain.arena_bytes == plain_g.arena_bytes && plain.pinned_bytes == plain_g.pinned_bytes &&
+            npu::LayerMatrices(shapes).size() ==
+                npu::LayerMatrices(shapes, npu::PackGeometry{}).size(),
+        "geometry 1x1x1 reproduces the 0.1.0 arena plan");
+  const auto def = npu::PlanArena(shapes, npu::Format::kBfp16, npu::kDefaultPackGeometry);
+  Check(def.pinned_bytes == 1632632832ULL + 6ULL * ((128ULL << 20) + (2ULL << 20)),
+        "default geometry pins one arena and one instance's staging");
+  bool refused = false;
+  try {
+    npu::PlanArena(shapes, npu::Format::kQ8, npu::kDefaultPackGeometry);
+  } catch (const std::invalid_argument&) {
+    refused = true;
+  }
+  Check(refused, "q8 refuses packed geometries");
+  Check(npu::PackArenaBytes({1280, 640}, 3, 4) == 11796480 &&
+            npu::PackArenaBytes({640, 640}, 3, 8) == 11796480,
+        "default packs: 5,120 x 1,920, 11,796,480 B each");
+  (*report)["pack_geometries"] = std::move(out);
+}
+
 }  // namespace
 
 // BfpBatchSafeOrder: a permutation in which no ascending neighbour is
@@ -363,6 +562,9 @@ int main(int argc, char** argv) {
     TestBfpBatchOrder();
     TestProducts(&report);
     TestPlan(argv[1], &report);
+    TestPackLayout();
+    TestPackedProduct(&report);
+    TestPackPlan(argv[1], &report);
   } catch (const std::exception& e) {
     std::fprintf(stderr, "unexpected exception: %s\n", e.what());
     return 1;
