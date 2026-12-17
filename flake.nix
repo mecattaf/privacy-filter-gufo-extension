@@ -1,16 +1,16 @@
 {
   description = "OpenAI Privacy Filter (openai/privacy-filter) for Gufo";
-  inputs.gufo.url = "github:gufo-org/gufo/06aea4c2a05a199eb053e10a14ec6ee4b858673f";
+  inputs.gufo.url = "github:gufo-org/gufo/1669d55ce5bafff8d06dbdddb46647b247c36bf8";
   inputs.nixpkgs.follows = "gufo/nixpkgs";
   outputs = { self, gufo, nixpkgs }:
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
-      engine = gufo.packages.${system}.release;
+      engine = gufo.packages.${system}.default;
       cargoDeps = pkgs.rustPlatform.importCargoLock {
         lockFile = ./src/privacy_filter/tokenizer-rs/Cargo.lock;
       };
-      modules = pkgs.runCommand "gufo-privacy-filter-modules-0.2.0" {
+      modules = pkgs.runCommand "gufo-privacy-filter-modules-0.2.1" {
         CARGO_BUILD_JOBS = "4";
       } ''
         export CARGO_HOME="$TMPDIR/cargo-home"
@@ -29,7 +29,7 @@
         rm -f "$out/.lock"
         ${engine}/bin/gufo diagnose --section extensions
       '';
-      package = pkgs.runCommand "gufo-privacy-filter-0.41.0" {
+      package = pkgs.runCommand "gufo-privacy-filter-0.2.1" {
         nativeBuildInputs = [ pkgs.makeWrapper ];
         passthru = { inherit engine modules cargoDeps; };
         meta.mainProgram = "gufo";

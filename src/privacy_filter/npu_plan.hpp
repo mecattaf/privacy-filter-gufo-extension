@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <gufo/ext/experimental/npu.hpp>
 #include <gufo/ext/json.hpp>
 #include <optional>
 #include <string>
@@ -117,7 +118,7 @@ enum class Program { kBfp, kQ8 };
 // q8_gemm.hpp:34).
 struct ProgramLimits {
   static constexpr std::uint64_t kBfpMaxArena = std::uint64_t(512) << 22;  // 2 GiB
-  static constexpr std::uint64_t kQ8MaxArena = std::uint64_t(4) << 30;     // 4 GiB
+  static constexpr std::uint64_t kQ8MaxArena = gufo::npu::Q8Gemm::kMaxArenaBytes;
   static constexpr std::uint64_t kBfpStagingA = std::uint64_t(64) << 20;
   static constexpr std::uint64_t kBfpStagingC = std::uint64_t(64) << 20;
   static constexpr int kBfpLanes = 6;

@@ -229,6 +229,9 @@ void TestPlan(const std::filesystem::path& fixtures, Value* report) {
   const npu::ArenaPlan bfp = npu::PlanArena(shapes, npu::Format::kBfp16);
   const npu::ArenaPlan q8 = npu::PlanArena(shapes, npu::Format::kQ8);
   const npu::ArenaPlan q8x2 = npu::PlanArena(shapes, npu::Format::kQ8x2);
+  Check(bfp.limit == (std::uint64_t{2} << 30), "BfpGemm design has a 2 GiB arena");
+  Check(q8.limit == (std::uint64_t{4} << 30) && q8x2.limit == q8.limit,
+        "Q8Gemm design has a 4 GiB arena for both encodings");
   Check(bfp.ideal_expert_bytes == 1415577600ULL, "bfp16 experts at 9/8 bytes: 1,415,577,600");
   Check(bfp.expert_bytes == 3623878656ULL, "bfp16 experts as BfpGemm lays them out: 3,623,878,656");
   Check(bfp.expert_bytes > npu::ProgramLimits::kBfpMaxArena,

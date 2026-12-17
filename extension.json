@@ -1,8 +1,12 @@
 {
   "schema": 1,
   "name": "privacy_filter",
-  "version": "0.2.0",
-  "api_version": ">= 0.3.76",
+  "version": "0.2.1",
+  "api_version": ">= 0.3.111, < 0.3.112",
+  "packages": [
+    { "nix": "cargo" },
+    { "nix": "rustc" }
+  ],
   "entry": "privacy_filter_register",
   "registration_target": "gufo_privacy_filter",
   "depends": [],

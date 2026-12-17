@@ -137,11 +137,24 @@ than bfp16 at every size (docs/PERF.md section 5), so bfp16 stays the format.
 
 ## Use
 
+**0.2.1 targets Gufo extension API 0.3.111** (Gufo commit
+[`1669d55c`](https://github.com/gufo-org/gufo/commit/1669d55ce5bafff8d06dbdddb46647b247c36bf8)).
+Gufo 0.41.0 users should keep the [0.2.0 release](https://github.com/mecattaf/privacy-filter-gufo-extension/tree/v0.2.0).
+The measurements above describe that earlier build. The model, served
+precision and decision interface are unchanged.
+
+The module depends on the experimental NPU API. The planner uses Gufo's
+Q8Gemm arena limit directly. BfpGemm keeps its limit and tile layout private,
+so check both against `src/platform/npu/bfp_gemm.cpp` and rerun
+`privacy_filter.npu_unit` before widening the API range.
+
+Build prerequisites include Cargo and rustc (Rust 1.88 or later) on PATH.
+
 The Rust tokenizer bridge builds offline: prepare its locked crates once
 (`cargo fetch --locked`, see `THIRD_PARTY_NOTICES.md`) before installing.
 
 ```sh
-gufo extension install https://github.com/mecattaf/privacy-filter-gufo-extension@v0.2.0
+gufo extension install https://github.com/mecattaf/privacy-filter-gufo-extension@v0.2.1
 gufo decide --model /path/to/privacy-filter --request request.json
 gufo serve decision --model /path/to/privacy-filter      # POST /v1/systemone
 ```

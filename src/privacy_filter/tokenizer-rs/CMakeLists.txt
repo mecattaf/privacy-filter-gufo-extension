@@ -9,8 +9,8 @@
 # privacy_filter_hf_tokenizer together with tokenizer.cpp and gufo_ext_runtime.
 # Prepare Cargo.lock dependencies explicitly before configure (or set
 # CARGO_HOME to Nix's vendored dependency tree). Build never downloads.
-# extension.json has no field for build tools, so configure checks the Rust
-# toolchain and the locked sources offline and names what is missing.
+# The manifest names the Nix toolchain packages. Check PATH and the locked
+# sources here as well, including on systems that do not use Nix.
 find_program(PRIVACY_FILTER_CARGO cargo)
 find_program(PRIVACY_FILTER_RUSTC rustc)
 foreach(_privacy_filter_tool IN ITEMS PRIVACY_FILTER_CARGO PRIVACY_FILTER_RUSTC)
