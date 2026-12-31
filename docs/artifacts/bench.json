@@ -1,0 +1,167 @@
+{
+  "schema": "gufo-model-bench/1",
+  "category": "decision",
+  "model": {
+    "id": "privacy-filter",
+    "docs": "privacy-filter",
+    "label": "OpenAI Privacy Filter"
+  },
+  "files": {
+    "weights": "Hugging Face snapshot directory, as `gufo model install` places it"
+  },
+  "variants": {
+    "default": {
+      "label": "BF16 weights, bfp16 on the NPU",
+      "requires": [
+        "weights"
+      ]
+    }
+  },
+  "gufo": {
+    "service": "decision",
+    "readiness": "/ready",
+    "args": []
+  },
+  "tables": {
+    "requests": {
+      "title": "Decision requests",
+      "description": "Gufo's canonical decision requests (a ticket text with noul, choice and score questions, a picture, a recording). The model declines all of them; its own requests are in the ops table.",
+      "fixed": {
+        "concurrency": 1
+      },
+      "axes": [
+        "workload",
+        "input_words",
+        "questions"
+      ],
+      "metrics": [
+        "request_median_s",
+        "decisions_per_s",
+        "input_tok_s"
+      ],
+      "points": [
+        {
+          "workload": "text",
+          "input_words": 32,
+          "questions": 1,
+          "unsupported": "The model has no noul, choice or score questions: it takes its own request ({\"text\": ...}) and returns the PII spans it finds, so the server refuses Gufo's state and questions request."
+        },
+        {
+          "workload": "text",
+          "input_words": 512,
+          "questions": 1,
+          "unsupported": "The model has no noul, choice or score questions: it takes its own request ({\"text\": ...}) and returns the PII spans it finds, so the server refuses Gufo's state and questions request."
+        },
+        {
+          "workload": "text",
+          "input_words": 4096,
+          "questions": 1,
+          "unsupported": "The model has no noul, choice or score questions: it takes its own request ({\"text\": ...}) and returns the PII spans it finds, so the server refuses Gufo's state and questions request."
+        },
+        {
+          "workload": "text",
+          "input_words": 512,
+          "questions": 16,
+          "unsupported": "The model has no noul, choice or score questions: it takes its own request ({\"text\": ...}) and returns the PII spans it finds, so the server refuses Gufo's state and questions request."
+        },
+        {
+          "workload": "image",
+          "input_words": 32,
+          "questions": 1,
+          "unsupported": "The model reads text only, in its own request format."
+        },
+        {
+          "workload": "audio",
+          "input_words": 32,
+          "questions": 1,
+          "unsupported": "The model reads text only, in its own request format."
+        }
+      ]
+    },
+    "ops": {
+      "title": "Own requests",
+      "description": "One request at a time, in the model's own request shape (`{\"text\": ...}`): the words are those of the ticket text the other decision models read, and one request is one decision. The server reports no token count for this model, so there is no input throughput.",
+      "fixed": {
+        "concurrency": 1
+      },
+      "axes": [
+        "workload",
+        "input_words",
+        "questions"
+      ],
+      "metrics": [
+        "request_median_s",
+        "decisions_per_s"
+      ],
+      "points": [
+        {
+          "workload": "text",
+          "input_words": 32,
+          "questions": 1
+        },
+        {
+          "workload": "text",
+          "input_words": 512,
+          "questions": 1
+        },
+        {
+          "workload": "text",
+          "input_words": 4096,
+          "questions": 1
+        },
+        {
+          "workload": "text",
+          "input_words": 512,
+          "questions": 16,
+          "unsupported": "The model returns the PII spans of one text; it takes no questions, so one text is one decision."
+        },
+        {
+          "workload": "image",
+          "input_words": 32,
+          "questions": 1,
+          "unsupported": "The model reads UTF-8 text only."
+        },
+        {
+          "workload": "audio",
+          "input_words": 32,
+          "questions": 1,
+          "unsupported": "The model reads UTF-8 text only."
+        }
+      ]
+    },
+    "loading": {
+      "title": "Loading time",
+      "fixed": {},
+      "axes": [
+        "model_variant"
+      ],
+      "metrics": [
+        "load_ready_s"
+      ]
+    },
+    "memory": {
+      "title": "Memory occupation",
+      "description": "Peak resident memory of the server process over the longest text request (4,096 words): the model runs on the NPU, so no HIP device memory is used and the counter would read zero.",
+      "fixed": {},
+      "axes": [
+        "workload"
+      ],
+      "metrics": [
+        "peak_resident_bytes"
+      ],
+      "points": [
+        {
+          "workload": "text"
+        },
+        {
+          "workload": "image",
+          "unsupported": "The model reads UTF-8 text only."
+        },
+        {
+          "workload": "audio",
+          "unsupported": "The model reads UTF-8 text only."
+        }
+      ]
+    }
+  }
+}

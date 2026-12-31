@@ -1,0 +1,401 @@
+{
+  "schema": "gufo-benchmarks/2",
+  "model": {
+    "id": "privacy-filter",
+    "name": "OpenAI Privacy Filter",
+    "short": "Privacy Filter",
+    "category": "decision",
+    "summary": "OpenAI Privacy Filter (openai/privacy-filter at revision 7ffa9a04), the original BF16 token classifier that finds and redacts PII spans, served as a decision provider on the AMD XDNA NPU by the privacy_filter extension 0.2.3 on Gufo 0.46.0.",
+    "format": "BF16 safetensors (bfp16 on the NPU)",
+    "variants": {
+      "default": {
+        "label": "BF16 weights, bfp16 on the NPU"
+      }
+    }
+  },
+  "hosts": {
+    "cd4d3ceb80b045167b1fda7019580c81867f3cd378631d5cc156f3c76f67cc73": {
+      "cppStandard": "C++20",
+      "cpuArchitecture": "x86_64",
+      "cpuLogicalCores": 32,
+      "cpuModel": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+      "cpuPhysicalCores": 16,
+      "cxxCompiler": "GCC 16.2.0",
+      "gpuArchitecture": "gfx1151",
+      "gpuComputeUnits": 40,
+      "gpuDriver": "amdgpu",
+      "gpuName": "AMD Radeon 8060S Graphics",
+      "gpuPciId": "1002:1586",
+      "kernelRelease": "7.4.0",
+      "memoryTotalBytes": 134303985664,
+      "memoryType": "LPDDR5X (Unified)",
+      "rocmVersion": "10.1.0",
+      "schemaVersion": "1.0.0",
+      "platform": "Strix Halo"
+    }
+  },
+  "engines": {
+    "gufo": {
+      "name": "Gufo",
+      "role": "subject"
+    }
+  },
+  "runs": {
+    "gufo-2026-12-31-bfb658d4-requests": {
+      "engine": "gufo",
+      "version": "bfb658d4fc406042e2bac270613df935a41678f9",
+      "dirty": false,
+      "date": "2026-12-31",
+      "build": "nix-release",
+      "command": [
+        "gufo",
+        "serve",
+        "decision",
+        "--model",
+        "<model>",
+        "--served-model-name",
+        "bench"
+      ],
+      "notes": [
+        "one request at a time, median of 10 timed requests after 1 warm-up, a different ticket number in each; the text is the ticket text of the standard decision requests",
+        "the model's own request shape: `{\"text\": ...}`, which returns the detected PII spans and the redacted text; Gufo's generic `state` and `questions` request is refused with HTTP 400 by this provider, so the standard questions are not measured",
+        "one request is one decision; the standard 16-question, picture and recording points are marked unsupported with their reasons",
+        "the server reports no token count for this model, so no input throughput is recorded"
+      ],
+      "host": "cd4d3ceb80b045167b1fda7019580c81867f3cd378631d5cc156f3c76f67cc73",
+      "extension": {
+        "name": "privacy_filter",
+        "version": "0.2.3",
+        "revision": "ed90f74c0f75506aff6c57674cc2081cbcf5c1ad"
+      }
+    },
+    "gufo-2026-12-31-bfb658d4-memory": {
+      "engine": "gufo",
+      "version": "bfb658d4fc406042e2bac270613df935a41678f9",
+      "dirty": false,
+      "date": "2026-12-31",
+      "build": "nix-release",
+      "command": [
+        "gufo",
+        "serve",
+        "decision",
+        "--model",
+        "<model>",
+        "--served-model-name",
+        "bench"
+      ],
+      "notes": [
+        "peak resident set (VmHWM) of the server process after the workload",
+        "three rounds of one 4,096-word text request"
+      ],
+      "host": "cd4d3ceb80b045167b1fda7019580c81867f3cd378631d5cc156f3c76f67cc73",
+      "extension": {
+        "name": "privacy_filter",
+        "version": "0.2.3",
+        "revision": "ed90f74c0f75506aff6c57674cc2081cbcf5c1ad"
+      }
+    },
+    "gufo-2026-12-31-bfb658d4-loading": {
+      "engine": "gufo",
+      "version": "bfb658d4fc406042e2bac270613df935a41678f9",
+      "dirty": false,
+      "date": "2026-12-31",
+      "build": "nix-release",
+      "command": [
+        "gufo",
+        "serve",
+        "decision",
+        "--model",
+        "<model>",
+        "--served-model-name",
+        "bench"
+      ],
+      "notes": [
+        "server launch to the first successful /ready, median of 3 launches, page cache dropped before each (sync; echo 3 > /proc/sys/vm/drop_caches)",
+        "readiness is reached after the weights are loaded"
+      ],
+      "host": "cd4d3ceb80b045167b1fda7019580c81867f3cd378631d5cc156f3c76f67cc73",
+      "extension": {
+        "name": "privacy_filter",
+        "version": "0.2.3",
+        "revision": "ed90f74c0f75506aff6c57674cc2081cbcf5c1ad"
+      }
+    }
+  },
+  "suites": [
+    {
+      "title": "Decision requests",
+      "description": "One request at a time, in the model's own request shape (`{\"text\": ...}`): the words are those of the ticket text the other decision models read, and one request is one decision. The server reports no token count for this model, so there is no input throughput.",
+      "fixed": {
+        "concurrency": 1
+      },
+      "axes": [
+        "workload",
+        "input_words",
+        "questions"
+      ],
+      "metrics": [
+        "request_median_s",
+        "decisions_per_s"
+      ],
+      "id": "ops",
+      "results": [
+        {
+          "engine": "gufo",
+          "params": {
+            "workload": "text",
+            "input_words": 32,
+            "questions": 1
+          },
+          "status": "measured",
+          "metrics": {
+            "request_median_s": {
+              "value": 0.047757,
+              "sd": null,
+              "n": 10
+            },
+            "decisions_per_s": {
+              "value": 20.939143,
+              "digits": 1,
+              "sd": null,
+              "n": 10
+            }
+          },
+          "run": "gufo-2026-12-31-bfb658d4-requests"
+        },
+        {
+          "engine": "gufo",
+          "params": {
+            "workload": "text",
+            "input_words": 512,
+            "questions": 1
+          },
+          "status": "measured",
+          "metrics": {
+            "request_median_s": {
+              "value": 0.166664,
+              "sd": null,
+              "n": 10
+            },
+            "decisions_per_s": {
+              "value": 6.000087,
+              "digits": 1,
+              "sd": null,
+              "n": 10
+            }
+          },
+          "run": "gufo-2026-12-31-bfb658d4-requests"
+        },
+        {
+          "engine": "gufo",
+          "params": {
+            "workload": "text",
+            "input_words": 4096,
+            "questions": 1
+          },
+          "status": "measured",
+          "metrics": {
+            "request_median_s": {
+              "value": 1.054453,
+              "sd": null,
+              "n": 10
+            },
+            "decisions_per_s": {
+              "value": 0.948359,
+              "digits": 1,
+              "sd": null,
+              "n": 10
+            }
+          },
+          "run": "gufo-2026-12-31-bfb658d4-requests"
+        },
+        {
+          "engine": "gufo",
+          "params": {
+            "workload": "text",
+            "input_words": 512,
+            "questions": 16
+          },
+          "status": "unsupported",
+          "reason": "The model returns the PII spans of one text; it takes no questions, so one text is one decision.",
+          "run": "gufo-2026-12-31-bfb658d4-requests"
+        },
+        {
+          "engine": "gufo",
+          "params": {
+            "workload": "image",
+            "input_words": 32,
+            "questions": 1
+          },
+          "status": "unsupported",
+          "reason": "The model reads UTF-8 text only.",
+          "run": "gufo-2026-12-31-bfb658d4-requests"
+        },
+        {
+          "engine": "gufo",
+          "params": {
+            "workload": "audio",
+            "input_words": 32,
+            "questions": 1
+          },
+          "status": "unsupported",
+          "reason": "The model reads UTF-8 text only.",
+          "run": "gufo-2026-12-31-bfb658d4-requests"
+        }
+      ]
+    },
+    {
+      "title": "Memory occupation",
+      "description": "Peak resident memory of the server process over the longest text request (4,096 words): the model runs on the NPU, so no HIP device memory is used and the counter would read zero.",
+      "fixed": {},
+      "axes": [
+        "workload"
+      ],
+      "metrics": [
+        "peak_resident_bytes"
+      ],
+      "id": "memory",
+      "results": [
+        {
+          "engine": "gufo",
+          "params": {
+            "workload": "text"
+          },
+          "status": "measured",
+          "metrics": {
+            "peak_resident_bytes": {
+              "value": 3038261248
+            }
+          },
+          "run": "gufo-2026-12-31-bfb658d4-memory"
+        },
+        {
+          "engine": "gufo",
+          "params": {
+            "workload": "image"
+          },
+          "status": "unsupported",
+          "reason": "The model reads UTF-8 text only.",
+          "run": "gufo-2026-12-31-bfb658d4-memory"
+        },
+        {
+          "engine": "gufo",
+          "params": {
+            "workload": "audio"
+          },
+          "status": "unsupported",
+          "reason": "The model reads UTF-8 text only.",
+          "run": "gufo-2026-12-31-bfb658d4-memory"
+        }
+      ]
+    },
+    {
+      "title": "Loading time",
+      "fixed": {},
+      "axes": [
+        "model_variant"
+      ],
+      "metrics": [
+        "load_ready_s"
+      ],
+      "id": "loading",
+      "results": [
+        {
+          "engine": "gufo",
+          "params": {
+            "model_variant": "default"
+          },
+          "status": "measured",
+          "metrics": {
+            "load_ready_s": {
+              "value": 3.282266,
+              "sd": null,
+              "n": 3
+            }
+          },
+          "run": "gufo-2026-12-31-bfb658d4-loading"
+        }
+      ]
+    },
+    {
+      "id": "requests",
+      "title": "Decision requests",
+      "fixed": {
+        "concurrency": 1
+      },
+      "axes": [
+        "workload",
+        "input_words",
+        "questions"
+      ],
+      "metrics": [
+        "request_median_s",
+        "decisions_per_s",
+        "input_tok_s"
+      ],
+      "description": "Gufo's canonical decision requests (a ticket text with noul, choice and score questions, a picture, a recording). The model declines all of them; its own requests are in the ops table.",
+      "results": [
+        {
+          "engine": "gufo",
+          "params": {
+            "workload": "text",
+            "input_words": 32,
+            "questions": 1
+          },
+          "status": "unsupported",
+          "reason": "The model has no noul, choice or score questions: it takes its own request ({\"text\": ...}) and returns the PII spans it finds, so the server refuses Gufo's state and questions request."
+        },
+        {
+          "engine": "gufo",
+          "params": {
+            "workload": "text",
+            "input_words": 512,
+            "questions": 1
+          },
+          "status": "unsupported",
+          "reason": "The model has no noul, choice or score questions: it takes its own request ({\"text\": ...}) and returns the PII spans it finds, so the server refuses Gufo's state and questions request."
+        },
+        {
+          "engine": "gufo",
+          "params": {
+            "workload": "text",
+            "input_words": 4096,
+            "questions": 1
+          },
+          "status": "unsupported",
+          "reason": "The model has no noul, choice or score questions: it takes its own request ({\"text\": ...}) and returns the PII spans it finds, so the server refuses Gufo's state and questions request."
+        },
+        {
+          "engine": "gufo",
+          "params": {
+            "workload": "text",
+            "input_words": 512,
+            "questions": 16
+          },
+          "status": "unsupported",
+          "reason": "The model has no noul, choice or score questions: it takes its own request ({\"text\": ...}) and returns the PII spans it finds, so the server refuses Gufo's state and questions request."
+        },
+        {
+          "engine": "gufo",
+          "params": {
+            "workload": "image",
+            "input_words": 32,
+            "questions": 1
+          },
+          "status": "unsupported",
+          "reason": "The model reads text only, in its own request format."
+        },
+        {
+          "engine": "gufo",
+          "params": {
+            "workload": "audio",
+            "input_words": 32,
+            "questions": 1
+          },
+          "status": "unsupported",
+          "reason": "The model reads text only, in its own request format."
+        }
+      ]
+    }
+  ]
+}
