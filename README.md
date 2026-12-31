@@ -137,10 +137,10 @@ than bfp16 at every size (docs/PERF.md section 5), so bfp16 stays the format.
 
 ## Use
 
-**0.2.2 declares Gufo extension API 0.3.111 or later.** Later 0.3 Gufo
+**0.2.3 declares Gufo extension API 0.3.111 or later.** Later 0.3 Gufo
 revisions accept it. The last build and test run (0.2.1) used Gufo commit
 [`1669d55c`](https://github.com/gufo-org/gufo/commit/1669d55ce5bafff8d06dbdddb46647b247c36bf8)
-(API 0.3.111); 0.2.2 was not rebuilt.
+(API 0.3.111). 0.2.3 was built and benchmarked on Gufo 0.46.0 (`bfb658d4`); its code is unchanged from 0.2.2.
 Gufo 0.41.0 users should keep the [0.2.0 release](https://github.com/mecattaf/privacy-filter-gufo-extension/tree/v0.2.0).
 The measurements above describe that earlier build. The model, served
 precision and decision interface are unchanged.
@@ -156,7 +156,7 @@ The Rust tokenizer bridge builds offline: prepare its locked crates once
 (`cargo fetch --locked`, see `THIRD_PARTY_NOTICES.md`) before installing.
 
 ```sh
-gufo extension install https://github.com/mecattaf/privacy-filter-gufo-extension@v0.2.2
+gufo extension install https://github.com/mecattaf/privacy-filter-gufo-extension@v0.2.3
 gufo decide --model /path/to/privacy-filter --request request.json
 gufo serve decision --model /path/to/privacy-filter      # POST /v1/systemone
 ```

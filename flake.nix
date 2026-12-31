@@ -10,7 +10,7 @@
       cargoDeps = pkgs.rustPlatform.importCargoLock {
         lockFile = ./src/privacy_filter/tokenizer-rs/Cargo.lock;
       };
-      modules = pkgs.runCommand "gufo-privacy-filter-modules-0.2.1" {
+      modules = pkgs.runCommand "gufo-privacy-filter-modules-0.2.3" {
         CARGO_BUILD_JOBS = "4";
       } ''
         export CARGO_HOME="$TMPDIR/cargo-home"
@@ -29,7 +29,7 @@
         rm -f "$out/.lock"
         ${engine}/bin/gufo diagnose --section extensions
       '';
-      package = pkgs.runCommand "gufo-privacy-filter-0.2.1" {
+      package = pkgs.runCommand "gufo-privacy-filter-0.2.3" {
         nativeBuildInputs = [ pkgs.makeWrapper ];
         passthru = { inherit engine modules cargoDeps; };
         meta.mainProgram = "gufo";
