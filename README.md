@@ -138,7 +138,7 @@ than bfp16 at every size (docs/PERF.md section 5), so bfp16 stays the format.
 ## Use
 
 **0.2.3 declares Gufo extension API 0.3.111 or later.** Later 0.3 Gufo
-revisions accept it. The last build and test run (0.2.1) used Gufo commit
+revisions accept it. 0.2.1 was built and tested on Gufo commit
 [`1669d55c`](https://github.com/gufo-org/gufo/commit/1669d55ce5bafff8d06dbdddb46647b247c36bf8)
 (API 0.3.111). 0.2.3 was built and benchmarked on Gufo 0.46.0 (`bfb658d4`); its code is unchanged from 0.2.2.
 Gufo 0.41.0 users should keep the [0.2.0 release](https://github.com/mecattaf/privacy-filter-gufo-extension/tree/v0.2.0).
@@ -147,8 +147,9 @@ precision and decision interface are unchanged.
 
 The module depends on the experimental NPU API. The planner uses Gufo's
 Q8Gemm arena limit directly. BfpGemm keeps its limit and tile layout private,
-so check both against `src/platform/npu/bfp_gemm.cpp` and rerun
-`privacy_filter.npu_unit` when a later Gufo revision changes the NPU headers.
+and the open API range does not check them. When a later Gufo revision changes
+its NPU code, compare both by hand with `src/platform/npu/bfp_gemm.cpp` and
+rerun `privacy_filter.npu_unit`.
 
 Build prerequisites include Cargo and rustc (Rust 1.88 or later) on PATH.
 
